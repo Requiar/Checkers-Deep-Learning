@@ -75,7 +75,6 @@
           
           <div style="display: flex; gap: 1rem;">
              <button id="btn-start" class="btn primary" style="flex: 2;">Start Match</button>
-             <button id="btn-tourney" class="btn" style="flex: 1; background: rgba(255,255,255,0.1); color: white;">Tourney Area</button>
           </div>
           
           <div class="slider-group">
@@ -131,84 +130,6 @@
     </main>
   </div>
   
-  <!-- Tournament Modal -->
-  <div id="tourney-modal" class="modal-overlay hidden">
-    <div class="modal-content tourney-modal-content glassmorphism">
-      <div class="modal-header">
-        <h2>Tournament Panel</h2>
-        <button id="t-close-btn" class="close-btn">&times;</button>
-      </div>
-      
-      <div class="modal-body">
-        <div class="tourney-layout">
-          <!-- Config Panel -->
-          <div class="tourney-config-panel">
-            <h3 style="margin-bottom: 1rem; font-size: 0.9rem; text-transform: uppercase; color: var(--text-secondary);">Tournament Settings</h3>
-
-            <!-- Model Selection -->
-            <div style="margin-bottom: 1.2rem;">
-              <label style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.6rem;">Select Models</label>
-              <div id="t-model-checkboxes" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                <!-- Populated by JS -->
-              </div>
-            </div>
-
-            <div class="slider-group" style="border-top: none; padding-top: 0;">
-              <div class="slider-header"><label>Games/Match</label><span class="badge" id="t-games-val">20</span></div>
-              <input type="range" id="t-games" min="2" max="50" step="2" value="20">
-            </div>
-          
-          <div class="slider-group">
-            <div class="slider-header"><label>Max Moves/Game</label><span class="badge" id="t-moves-val">100</span></div>
-            <input type="range" id="t-moves" min="20" max="200" step="10" value="100">
-          </div>
-          
-          <div class="slider-group">
-            <div class="slider-header"><label>Minimax Depth</label><span class="badge" id="t-depth-val">3</span></div>
-            <input type="range" id="t-depth" min="1" max="6" step="1" value="3">
-          </div>
-          
-          <div class="slider-group">
-            <div class="slider-header"><label>Temperature (τ)</label><span class="badge" id="t-temp-val">0.5</span></div>
-            <input type="range" id="t-temp" min="0" max="2" step="0.1" value="0.5">
-          </div>
-          
-          <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
-            <button id="t-start-btn" class="btn primary" style="flex: 2;">Start Stream</button>
-            <button id="t-reset-btn" class="btn" style="flex: 1; background: #333; color: white;">Reset Elos</button>
-          </div>
-          </div>
-          
-          <!-- Live Section -->
-          <div class="tourney-live-panel">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-               <h3 style="color: var(--secondary-color); margin: 0;">Live Standings</h3>
-               <span id="t-status" class="t-status-badge">IDLE</span>
-            </div>
-            
-            <p id="t-progress-log" class="t-log">Select config and click Start.</p>
-          
-            <div style="flex-grow: 1; background: rgba(0,0,0,0.3); border-radius: 8px; border: 1px solid var(--glass-border); padding: 1rem; overflow-y: auto; max-height: 300px;">
-              <table style="width: 100%; border-collapse: collapse; text-align: left;">
-                <thead>
-                  <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
-                    <th style="padding-bottom: 8px;">Rank</th>
-                    <th style="padding-bottom: 8px;">Model</th>
-                    <th style="padding-bottom: 8px;">Elo</th>
-                    <th style="padding-bottom: 8px;">W-L-D</th>
-                  </tr>
-                </thead>
-                <tbody id="t-standings-body">
-                  <!-- Javascript Injection -->
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Model Details Modal -->
   <div id="details-modal" class="modal-overlay hidden">
     <div class="modal-content glassmorphism" style="max-width: 600px;">

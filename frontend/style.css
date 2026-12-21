@@ -279,64 +279,6 @@ h1 span {
   font-size: 0.9rem;
 }
 
-/* Tournament Panel Refinements */
-.tourney-modal-content {
-  max-width: 900px !important;
-}
-
-.tourney-layout {
-  display: flex;
-  gap: 2rem;
-  flex-wrap: wrap;
-}
-
-.tourney-config-panel {
-  flex: 1;
-  min-width: 280px;
-  background: rgba(0,0,0,0.2);
-  padding: 1.5rem;
-  border-radius: 12px;
-  border: 1px solid var(--glass-border);
-}
-
-.tourney-live-panel {
-  flex: 2;
-  min-width: 400px;
-  display: flex;
-  flex-direction: column;
-}
-
-.t-status-badge {
-  font-size: 0.7rem;
-  padding: 3px 8px;
-  border-radius: 20px;
-  background: rgba(255,255,255,0.1);
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-.t-status-badge.active {
-  background: rgba(46, 204, 113, 0.2);
-  color: #2ecc71;
-  box-shadow: 0 0 10px rgba(46, 204, 113, 0.3);
-}
-
-.t-log {
-  background: rgba(0,0,0,0.4);
-  padding: 1rem;
-  border-radius: 8px;
-  font-family: 'Courier New', monospace;
-  font-size: 0.85rem;
-  color: #e0e0e0;
-  margin-bottom: 1rem;
-  border: 1px solid rgba(255,255,255,0.05);
-  min-height: 3rem;
-  display: flex;
-  align-items: center;
-}
-
-.t-log span { color: var(--secondary-color); font-weight: bold; }
-
 /* Slider */
 .slider-group {
   display: flex;

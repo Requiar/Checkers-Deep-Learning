@@ -14,7 +14,6 @@ let activeMatch = false;
 const boardElement = document.getElementById('checkers-board');
 const statusText = document.getElementById('game-status-text');
 const btnStart = document.getElementById('btn-start');
-const btnTourney = document.getElementById('btn-tourney');
 const p1Select = document.getElementById('p1-select');
 const p2Select = document.getElementById('p2-select');
 const legendP1Text = document.getElementById('legend-p1-text');
@@ -48,27 +47,6 @@ const detailsTitle = document.getElementById('details-title');
 const detailsBody = document.getElementById('details-body');
 const detailsCloseBtn = document.getElementById('details-close-btn');
 
-// Tourney Modal Elements
-const tourneyModal = document.getElementById('tourney-modal');
-const tCloseBtn = document.getElementById('t-close-btn');
-const tGamesInput = document.getElementById('t-games');
-const tMovesInput = document.getElementById('t-moves');
-const tDepthInput = document.getElementById('t-depth');
-const tTempInput = document.getElementById('t-temp');
-const tGamesVal = document.getElementById('t-games-val');
-const tMovesVal = document.getElementById('t-moves-val');
-const tDepthVal = document.getElementById('t-depth-val');
-const tTempVal = document.getElementById('t-temp-val');
-const tStartBtn = document.getElementById('t-start-btn');
-const tResetBtn = document.getElementById('t-reset-btn');
-const tStatus = document.getElementById('t-status');
-const tProgressLog = document.getElementById('t-progress-log');
-const tStandingsBody = document.getElementById('t-standings-body');
-
-let tourneyActive = false;
-let tourneyStopped = false;
-let abortController = null; // AbortController for cancelling in-flight tournament fetches
-let modelRecords = {}; // { model_id: { w:0, l:0, d:0, elo:1000 } }
 
 // Board Represents
 const EMPTY = 0;
@@ -105,7 +83,7 @@ async function initializeApp() {
         // Populate Dropdowns
         let modelOptionsHTML = '';
         availableModels.forEach(model => {
-            modelOptionsHTML += `<option value="${model.id}">${model.name} (Elo: ${Math.round(model.elo)})</option>`;
+            modelOptionsHTML += `<option value="${model.id}">${model.name}</option>`;
         });
         
         p1Select.innerHTML = `<option value="human">Human</option>` + modelOptionsHTML;
@@ -124,10 +102,7 @@ async function initializeApp() {
         updateWinProbability();
         
         // Initialize Panels
-        initTourneyRecords();
-        renderStandings();
         updateInfoButtons();
-        populateTourneyCheckboxes();
         
     } catch (err) {
         console.error("Critical: Failed to initialize models", err);
@@ -208,49 +183,6 @@ function getInitialState() {
     };
 }
 
-function initTourneyRecords() {
-    availableModels.forEach(m => {
-        if (!modelRecords[m.id]) {
-            modelRecords[m.id] = { name: m.name, w: 0, l: 0, d: 0, elo: Math.round(m.elo) };
-        } else {
-            modelRecords[m.id].elo = Math.round(m.elo);
-        }
-    });
-}
-
-function populateTourneyCheckboxes() {
-    const container = document.getElementById('t-model-checkboxes');
-    if (!container) return;
-    container.innerHTML = '';
-    availableModels.forEach(model => {
-        const label = document.createElement('label');
-        label.style.cssText = 'display:flex; align-items:center; gap:0.5rem; font-size:0.85rem; color:var(--text-primary); cursor:pointer;';
-        label.innerHTML = `
-            <input type="checkbox" data-model-id="${model.id}" checked
-                style="width:14px; height:14px; accent-color: var(--secondary-color); cursor:pointer;">
-            <span>${model.name}</span>
-        `;
-        container.appendChild(label);
-    });
-}
-
-function renderStandings() {
-    // Sort by Elo descending
-    const sorted = Object.entries(modelRecords).sort((a, b) => b[1].elo - a[1].elo);
-    tStandingsBody.innerHTML = '';
-    
-    sorted.forEach(([id, data], index) => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td>#${index + 1}</td>
-            <td style="color: #ffcc33; font-weight: 600;">${data.name}</td>
-            <td style="font-weight: bold;">${data.elo}</td>
-            <td><span style="color:#e8e8e8">${data.w}</span> - <span style="color:#a0a0a0">${data.l}</span> - <span style="color:#606060">${data.d}</span></td>
-        `;
-        tStandingsBody.appendChild(tr);
-    });
-}
-
 function updateHistoryControls() {
     if (btnPrev && btnNext && btnCurrent) {
         btnPrev.disabled = currentHistoryIndex <= 0;
@@ -309,39 +241,6 @@ if (moveLimitSlider) {
         if (gameState) updateStatus();
     });
 }
-tGamesInput.addEventListener('input', (e) => tGamesVal.textContent = e.target.value);
-tMovesInput.addEventListener('input', (e) => tMovesVal.textContent = e.target.value);
-tDepthInput.addEventListener('input', (e) => tDepthVal.textContent = e.target.value);
-tTempInput.addEventListener('input', (e) => tTempVal.textContent = e.target.value);
-
-btnTourney.addEventListener('click', () => {
-    tourneyModal.classList.remove('hidden');
-});
-
-tCloseBtn.addEventListener('click', () => {
-    if(!tourneyActive) tourneyModal.classList.add('hidden');
-});
-
-tResetBtn.addEventListener('click', async () => {
-    if(tourneyActive) return;
-    try {
-        await apiFetch(`${API_URL}/reset-elos`, { method: 'POST' });
-        tProgressLog.textContent = "Elo Rankings have been factory reset.";
-        modelRecords = {}; // Force wipe
-        await initializeApp();
-    } catch (e) {
-        console.error(e);
-    }
-});
-
-tStartBtn.addEventListener('click', () => {
-    if (tourneyActive) {
-        tourneyStopped = true;
-        if (abortController) abortController.abort(); // Cancel the in-flight fetch immediately
-    } else {
-        startLiveTournament();
-    }
-});
 btnStart.addEventListener('click', startGame);
 
 async function updateWinProbability() {
@@ -407,131 +306,6 @@ async function fetchEval(modelId, container, textEl, fillEl, labelEl, labelText)
     } catch (err) {
         console.error(`Failed to fetch win probability for ${modelId}`, err);
     }
-}
-
-async function startLiveTournament() {
-    if (availableModels.length < 2) {
-        alert("Not enough models to run a tournament.");
-        return;
-    }
-    
-    tourneyActive = true;
-    tourneyStopped = false;
-    abortController = new AbortController();
-    tStartBtn.textContent = "Stop";
-    tStartBtn.style.background = "#333333";
-    tResetBtn.disabled = true;
-    tCloseBtn.disabled = true;
-    tStatus.textContent = "RUNNING";
-    tStatus.style.color = "#d4a843";
-    
-    const gamesPerPair = parseInt(tGamesInput.value);
-    const maxMoves = parseInt(tMovesInput.value);
-    const depth = parseInt(tDepthInput.value);
-    const temp = parseFloat(tTempInput.value);
-    
-    // Build schedule from only the checked models
-    const checkboxes = document.querySelectorAll('#t-model-checkboxes input[type=checkbox]');
-    const selectedIds = Array.from(checkboxes)
-        .filter(cb => cb.checked)
-        .map(cb => cb.dataset.modelId);
-    const selectedModels = availableModels.filter(m => selectedIds.includes(m.id));
-
-    if (selectedModels.length < 2) {
-        alert("Please select at least 2 models for the tournament.");
-        tourneyActive = false;
-        tStartBtn.textContent = "Start Stream";
-        tStartBtn.style.background = '';
-        tResetBtn.disabled = false;
-        tCloseBtn.disabled = false;
-        tStatus.textContent = "IDLE";
-        return;
-    }
-
-    // Generate schedule
-    let schedule = [];
-    for (let i = 0; i < selectedModels.length; i++) {
-        for (let j = i + 1; j < selectedModels.length; j++) {
-            for (let g = 0; g < gamesPerPair; g++) {
-                if (g % 2 === 0) schedule.push([selectedModels[i].id, selectedModels[j].id]);
-                else schedule.push([selectedModels[j].id, selectedModels[i].id]);
-            }
-        }
-    }
-    
-    const totalGames = schedule.length;
-    let gamesPlayed = 0;
-    
-    for (const [model1Id, model2Id] of schedule) {
-        if (tourneyStopped) break;
-        gamesPlayed++;
-        const n1 = modelRecords[model1Id].name;
-        const n2 = modelRecords[model2Id].name;
-        
-        tProgressLog.innerHTML = `Match <span style="color:#00f2fe">${gamesPlayed}</span> of ${totalGames}<br><strong>${n1}</strong> vs <strong>${n2}</strong>...`;
-        
-        const payload = {
-            model1_id: model1Id,
-            model2_id: model2Id,
-            search_depth: depth,
-            temperature: temp,
-            max_moves: maxMoves
-        };
-        
-        try {
-            const response = await apiFetch(`${API_URL}/simulate-match`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-                signal: abortController.signal // Allow this fetch to be cancelled
-            });
-            const data = await response.json();
-            
-            // Record outcomes locally
-            if (data.winner_id === model1Id) {
-                modelRecords[model1Id].w += 1;
-                modelRecords[model2Id].l += 1;
-            } else if (data.winner_id === model2Id) {
-                modelRecords[model2Id].w += 1;
-                modelRecords[model1Id].l += 1;
-            } else {
-                modelRecords[model1Id].d += 1;
-                modelRecords[model2Id].d += 1;
-            }
-            
-            // Update live elos
-            modelRecords[model1Id].elo = Math.round(data.new_elo_1);
-            modelRecords[model2Id].elo = Math.round(data.new_elo_2);
-            
-            renderStandings();
-            
-        } catch (e) {
-            if (e.name === 'AbortError') {
-                // User clicked Stop — exit cleanly without logging an error
-                break;
-            }
-            console.error("Match failed:", e);
-            tProgressLog.textContent = "Error simulating match. Discarding.";
-        }
-    }
-    
-    const label = tourneyStopped 
-        ? `Tournament Stopped after ${gamesPlayed - 1} of ${totalGames} games.` 
-        : `Tournament Complete! Simulated ${totalGames} games.`;
-    tProgressLog.innerHTML = `<strong>${label}</strong>`;
-    tStatus.textContent = tourneyStopped ? "STOPPED" : "FINISHED";
-    tStatus.style.color = "#c0392b";
-    
-    // Re-enable UI
-    tourneyActive = false;
-    tStartBtn.disabled = false;
-    tStartBtn.textContent = "Start Stream";
-    tStartBtn.style.background = '';
-    tResetBtn.disabled = false;
-    tCloseBtn.disabled = false;
-    
-    // Refresh the main app combo boxes
-    await initializeApp();
 }
 
 async function startGame() {
