@@ -1,0 +1,65 @@
+{
+  "warm_start": {
+    "games": 5000,
+    "red": 2272,
+    "white": 2307,
+    "draw": 421,
+    "plies": 551386
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "games": 1500,
+      "red": 288,
+      "white": 367,
+      "draw": 845,
+      "plies": 225930,
+      "buffer_positions": 1554632
+    },
+    {
+      "iteration": 2,
+      "games": 1500,
+      "red": 511,
+      "white": 541,
+      "draw": 448,
+      "plies": 176228,
+      "buffer_positions": 1907088
+    },
+    {
+      "iteration": 3,
+      "games": 1500,
+      "red": 480,
+      "white": 593,
+      "draw": 427,
+      "plies": 166984,
+      "buffer_positions": 2241056
+    },
+    {
+      "iteration": 4,
+      "games": 1500,
+      "red": 563,
+      "white": 549,
+      "draw": 388,
+      "plies": 156832,
+      "buffer_positions": 1451948
+    },
+    {
+      "iteration": 5,
+      "games": 1500,
+      "red": 518,
+      "white": 584,
+      "draw": 398,
+      "plies": 157623,
+      "buffer_positions": 1315334
+    },
+    {
+      "iteration": 6,
+      "games": 1500,
+      "red": 552,
+      "white": 599,
+      "draw": 349,
+      "plies": 149033,
+      "buffer_positions": 1260944
+    }
+  ]
+}

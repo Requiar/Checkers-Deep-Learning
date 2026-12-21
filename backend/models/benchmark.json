@@ -1,0 +1,116 @@
+{
+  "games_per_pairing": 20,
+  "bot_depth": 3,
+  "results": {
+    "bot_v1_baseline": {
+      "Random": {
+        "W": 20,
+        "D": 0,
+        "L": 0
+      },
+      "Minimax d2": {
+        "W": 15,
+        "D": 4,
+        "L": 1
+      },
+      "Minimax d3": {
+        "W": 6,
+        "D": 10,
+        "L": 4
+      },
+      "Minimax d4": {
+        "W": 5,
+        "D": 5,
+        "L": 10
+      }
+    },
+    "bot_v2_deep": {
+      "Random": {
+        "W": 20,
+        "D": 0,
+        "L": 0
+      },
+      "Minimax d2": {
+        "W": 11,
+        "D": 9,
+        "L": 0
+      },
+      "Minimax d3": {
+        "W": 4,
+        "D": 10,
+        "L": 6
+      },
+      "Minimax d4": {
+        "W": 4,
+        "D": 5,
+        "L": 11
+      }
+    },
+    "bot_v3_fast": {
+      "Random": {
+        "W": 20,
+        "D": 0,
+        "L": 0
+      },
+      "Minimax d2": {
+        "W": 10,
+        "D": 9,
+        "L": 1
+      },
+      "Minimax d3": {
+        "W": 9,
+        "D": 8,
+        "L": 3
+      },
+      "Minimax d4": {
+        "W": 3,
+        "D": 11,
+        "L": 6
+      }
+    },
+    "bot_v4_dropout": {
+      "Random": {
+        "W": 20,
+        "D": 0,
+        "L": 0
+      },
+      "Minimax d2": {
+        "W": 15,
+        "D": 4,
+        "L": 1
+      },
+      "Minimax d3": {
+        "W": 12,
+        "D": 6,
+        "L": 2
+      },
+      "Minimax d4": {
+        "W": 5,
+        "D": 12,
+        "L": 3
+      }
+    },
+    "heuristic_d3": {
+      "Random": {
+        "W": 20,
+        "D": 0,
+        "L": 0
+      },
+      "Minimax d2": {
+        "W": 9,
+        "D": 6,
+        "L": 5
+      },
+      "Minimax d3": {
+        "W": 9,
+        "D": 6,
+        "L": 5
+      },
+      "Minimax d4": {
+        "W": 2,
+        "D": 4,
+        "L": 14
+      }
+    }
+  }
+}

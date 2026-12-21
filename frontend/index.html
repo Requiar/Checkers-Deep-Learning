@@ -13,7 +13,7 @@
   <div class="app-container">
     <header>
       <h1>Checkers <span>Deep Learning Engine</span></h1>
-      <p class="subtitle">Play against a neural network model trained via Monte Carlo Tree Search</p>
+      <p class="subtitle">Play against neural network models trained by minimax self-play</p>
     </header>
 
     <main class="game-area">
@@ -66,7 +66,7 @@
               <label style="font-size: 0.8rem; display: block; margin-bottom: 0.3rem;">White Player (P2)</label>
               <div class="select-container">
                 <select id="p2-select" class="dropdown">
-                  <option value="bot_v1_baseline">V1 Baseline (Loading...)</option>
+                  <option value="v1_baseline">V1 Baseline (Loading...)</option>
                 </select>
                 <button id="p2-info-btn" class="info-icon" title="View Model Details" style="display:none;">i</button>
               </div>
@@ -89,10 +89,10 @@
           
           <div class="slider-group" style="padding-top: 0.5rem; border-top: none;">
             <div class="slider-header">
-              <label for="depth-slider">MCTS Search Depth (# Sims)</label>
-              <span id="depth-value" class="badge">50</span>
+              <label for="depth-slider">Minimax Search Depth (Plies)</label>
+              <span id="depth-value" class="badge">3</span>
             </div>
-            <input type="range" id="depth-slider" min="10" max="500" step="10" value="50">
+            <input type="range" id="depth-slider" min="1" max="8" step="1" value="3">
           </div>
           
           <div class="slider-group" style="padding-top: 0.5rem; border-top: none;">
@@ -135,7 +135,7 @@
   <div id="tourney-modal" class="modal-overlay hidden">
     <div class="modal-content tourney-modal-content glassmorphism">
       <div class="modal-header">
-        <h2>AI Model Tournament Panel</h2>
+        <h2>Tournament Panel</h2>
         <button id="t-close-btn" class="close-btn">&times;</button>
       </div>
       
@@ -144,7 +144,15 @@
           <!-- Config Panel -->
           <div class="tourney-config-panel">
             <h3 style="margin-bottom: 1rem; font-size: 0.9rem; text-transform: uppercase; color: var(--text-secondary);">Tournament Settings</h3>
-            
+
+            <!-- Model Selection -->
+            <div style="margin-bottom: 1.2rem;">
+              <label style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.6rem;">Select Models</label>
+              <div id="t-model-checkboxes" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
             <div class="slider-group" style="border-top: none; padding-top: 0;">
               <div class="slider-header"><label>Games/Match</label><span class="badge" id="t-games-val">20</span></div>
               <input type="range" id="t-games" min="2" max="50" step="2" value="20">
@@ -156,8 +164,8 @@
           </div>
           
           <div class="slider-group">
-            <div class="slider-header"><label>Search Depth (Sims)</label><span class="badge" id="t-depth-val">20</span></div>
-            <input type="range" id="t-depth" min="5" max="200" step="5" value="20">
+            <div class="slider-header"><label>Minimax Depth</label><span class="badge" id="t-depth-val">3</span></div>
+            <input type="range" id="t-depth" min="1" max="6" step="1" value="3">
           </div>
           
           <div class="slider-group">
@@ -214,6 +222,9 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js"></script>
+  <script src="engine.js"></script>
+  <script src="local-api.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
