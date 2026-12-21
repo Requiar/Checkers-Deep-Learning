@@ -80,6 +80,7 @@ class GameState(BaseModel):
     current_player: int
     winner: Optional[int] = None
     move_count: int = 0
+    no_progress: int = 0
 
 class MoveRequest(BaseModel):
     state: GameState
@@ -353,7 +354,6 @@ def run_tournament(req: TournamentRequest):
                 move_count = 0
                 
                 # Alternating sides for fairness
-                a_red, a_white = (agent1, agent2) if game_idx % 2 == 0 else (agent2, agent1)
                 id_red, id_white = (model1_id, model2_id) if game_idx % 2 == 0 else (model2_id, model1_id)
                 
                 while env.winner is None and move_count < req.max_moves:
@@ -361,8 +361,9 @@ def run_tournament(req: TournamentRequest):
                     if not valid_moves:
                         break
                         
-                    current_agent_type = agent1_type if env.current_player == P1 else agent2_type
-                    current_model = model1 if env.current_player == P1 else model2
+                    current_id = id_red if env.current_player == P1 else id_white
+                    current_agent_type = model_agents[current_id]
+                    current_model = models_db.get(current_id)
                     
                     if current_agent_type == "RANDOM":
                         import random

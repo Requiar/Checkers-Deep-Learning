@@ -39,3 +39,25 @@ def test_king_promotion():
     env.make_move(move)
     
     assert env.get_state()["board"][0][0] == P1_KING
+
+
+def test_draw_rule_after_40_king_moves_each():
+    from backend.checkers_logic import P2_KING, DRAW, NO_PROGRESS_LIMIT
+    env = CheckersEnvironment()
+    board = [[EMPTY for _ in range(8)] for _ in range(8)]
+    board[7][0] = P1_KING
+    board[0][7] = P2_KING
+    env.set_state({"board": board, "current_player": P1, "winner": None})
+    shuttle = {P1: [((7, 0), (6, 1)), ((6, 1), (7, 0))], P2: [((0, 7), (1, 6)), ((1, 6), (0, 7))]}
+    for ply in range(NO_PROGRESS_LIMIT):
+        assert env.winner is None
+        start, end = shuttle[env.current_player][(ply // 2) % 2]
+        env.make_move({"start": start, "end": end, "jumps": []})
+    assert env.winner == DRAW
+
+
+def test_capture_resets_draw_counter():
+    env = CheckersEnvironment()
+    env.no_progress = 50
+    env.make_move({"start": (5, 0), "end": (4, 1), "jumps": []})  # a man move
+    assert env.no_progress == 0

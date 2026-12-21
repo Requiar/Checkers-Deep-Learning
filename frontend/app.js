@@ -1,4 +1,4 @@
-const API_URL = 'http://localhost:8000/api';
+// API_URL and apiFetch() come from local-api.js (in-browser engine, or ?backend=URL)
 
 let gameState = null;
 let selectedPiece = null;
@@ -80,12 +80,12 @@ const P2_KING = 4;
 // Initialization
 async function initializeApp() {
     try {
-        let response = await fetch(`${API_URL}/models`);
+        let response = await apiFetch(`${API_URL}/models`);
         
         // Robust Fallback: Try /api/bots if /api/models fails or 404s
         if (!response.ok) {
             console.warn("/api/models failed, falling back to /api/bots");
-            response = await fetch(`${API_URL}/bots`);
+            response = await apiFetch(`${API_URL}/bots`);
         }
 
         if (!response.ok) throw new Error("Both model endpoints failed");
@@ -325,7 +325,7 @@ tCloseBtn.addEventListener('click', () => {
 tResetBtn.addEventListener('click', async () => {
     if(tourneyActive) return;
     try {
-        await fetch(`${API_URL}/reset-elos`, { method: 'POST' });
+        await apiFetch(`${API_URL}/reset-elos`, { method: 'POST' });
         tProgressLog.textContent = "Elo Rankings have been factory reset.";
         modelRecords = {}; // Force wipe
         await initializeApp();
@@ -379,7 +379,7 @@ async function updateWinProbability() {
 async function fetchEval(modelId, container, textEl, fillEl, labelEl, labelText) {
     try {
         const payload = { state: gameState, model_id: modelId };
-        const response = await fetch(`${API_URL}/win-probability`, {
+        const response = await apiFetch(`${API_URL}/win-probability`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -476,7 +476,7 @@ async function startLiveTournament() {
         };
         
         try {
-            const response = await fetch(`${API_URL}/simulate-match`, {
+            const response = await apiFetch(`${API_URL}/simulate-match`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
@@ -533,7 +533,7 @@ async function startLiveTournament() {
 
 async function startGame() {
     try {
-        const response = await fetch(`${API_URL}/start`, { method: 'POST' });
+        const response = await apiFetch(`${API_URL}/start`, { method: 'POST' });
         gameState = await response.json();
         
         stateHistory = [JSON.parse(JSON.stringify(gameState))];
@@ -582,7 +582,7 @@ async function checkAndExecuteTurn() {
 async function fetchValidMoves() {
     if (!gameState || gameState.winner !== null) return;
     try {
-        const response = await fetch(`${API_URL}/valid-moves`, {
+        const response = await apiFetch(`${API_URL}/valid-moves`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(gameState)
@@ -717,7 +717,7 @@ async function attemptMove(moveObj) {
     };
 
     try {
-        const response = await fetch(`${API_URL}/move`, {
+        const response = await apiFetch(`${API_URL}/move`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(movePayload)
@@ -756,7 +756,7 @@ async function requestModelMove(modelId) {
             model_id: modelId,
             search_depth: searchDepth
         };
-        const response = await fetch(`${API_URL}/model-move`, {
+        const response = await apiFetch(`${API_URL}/model-move`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)

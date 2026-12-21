@@ -13,12 +13,18 @@ P2 = 2
 P1_KING = 3
 P2_KING = 4
 
+# winner value used for a drawn game (P1/P2 for a win, None while in progress)
+DRAW = 0
+# Draw rule: 40 moves by each side (80 plies) with no capture and no man moved
+NO_PROGRESS_LIMIT = 80
+
 class CheckersEnvironment:
     def __init__(self):
         self.board = self._init_board()
         self.current_player = P1
         self.winner = None
         self.move_count = 0
+        self.no_progress = 0  # plies since the last capture or man (non-king) move
 
     def _init_board(self):
         board = [[EMPTY for _ in range(8)] for _ in range(8)]
@@ -38,14 +44,25 @@ class CheckersEnvironment:
             "board": copy.deepcopy(self.board),
             "current_player": self.current_player,
             "winner": self.winner,
-            "move_count": self.move_count
+            "move_count": self.move_count,
+            "no_progress": self.no_progress
         }
 
     def set_state(self, state):
-        self.board = copy.deepcopy(state["board"])
+        self.board = [row[:] for row in state["board"]]
         self.current_player = state["current_player"]
         self.winner = state.get("winner")
         self.move_count = state.get("move_count", 0)
+        self.no_progress = state.get("no_progress", 0) or 0
+
+    def clone(self):
+        env = CheckersEnvironment.__new__(CheckersEnvironment)
+        env.board = [row[:] for row in self.board]
+        env.current_player = self.current_player
+        env.winner = self.winner
+        env.move_count = self.move_count
+        env.no_progress = self.no_progress
+        return env
 
     def is_king(self, piece):
         return piece in (P1_KING, P2_KING)
@@ -178,11 +195,19 @@ class CheckersEnvironment:
         elif piece == P2 and r2 == 7:
             self.board[r2][c2] = P2_KING
             
+        # Draw-rule bookkeeping: captures and man moves reset the counter
+        if move.get("jumps") or not self.is_king(piece):
+            self.no_progress = 0
+        else:
+            self.no_progress += 1
+
         # Check Win Condition
         self.current_player = P2 if self.current_player == P1 else P1
         if not self.get_valid_moves():
             self.winner = P2 if self.current_player == P1 else P1
-            
+        elif self.no_progress >= NO_PROGRESS_LIMIT:
+            self.winner = DRAW
+
         self.move_count += 1
         return True
 

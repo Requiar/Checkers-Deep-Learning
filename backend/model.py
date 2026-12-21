@@ -74,26 +74,36 @@ def encode_board(state):
         Channel 3: White kings (P2_KING)
         Channel 4: Turn indicator (1.0 for Red's turn, 0.0 for White's turn)
     """
-    board = state["board"]
-    current_player = state.get("current_player", P1)
-    
-    encoded = np.zeros((5, 8, 8), dtype=np.float32)
-    
-    # Piece identifiers: P1=1, P2=2, P1_KING=3, P2_KING=4
-    for r in range(8):
-        for c in range(8):
-            piece = board[r][c]
-            if piece == P1:
-                encoded[0, r, c] = 1.0
-            elif piece == P2:
-                encoded[1, r, c] = 1.0
-            elif piece == P1_KING:
-                encoded[2, r, c] = 1.0
-            elif piece == P2_KING:
-                encoded[3, r, c] = 1.0
-                
-    # Turn Indicator (4)
-    if current_player == P1:
-        encoded[4, :, :] = 1.0
-    
-    return torch.tensor(encoded).unsqueeze(0)  # Add batch dimension
+    encoded = encode_board_np(state["board"], state.get("current_player", P1))
+    return torch.from_numpy(encoded).unsqueeze(0)  # Add batch dimension
+
+
+_PIECE_CODES = np.array([P1, P2, P1_KING, P2_KING]).reshape(4, 1, 1)
+
+
+def encode_board_np(board, current_player):
+    """Vectorized version of encode_board: returns a (5, 8, 8) float32 array."""
+    b = np.asarray(board, dtype=np.int8)
+    encoded = np.empty((5, 8, 8), dtype=np.float32)
+    # Channels 0-3: one plane per piece type (P1, P2, P1_KING, P2_KING)
+    encoded[:4] = (b[None, :, :] == _PIECE_CODES)
+    # Channel 4: turn indicator
+    encoded[4] = 1.0 if current_player == P1 else 0.0
+    return encoded
+
+
+def flip_colors(encoded):
+    """
+    Colour-swap symmetry used for data augmentation: rotate the board 180 degrees
+    and swap Red/White planes. A position with Red to move becomes the mirror
+    position with White to move, so the Red/White win labels swap too.
+    Works on a (5, 8, 8) or (N, 5, 8, 8) array.
+    """
+    rot = encoded[..., ::-1, ::-1]
+    out = np.empty_like(encoded)
+    out[..., 0, :, :] = rot[..., 1, :, :]
+    out[..., 1, :, :] = rot[..., 0, :, :]
+    out[..., 2, :, :] = rot[..., 3, :, :]
+    out[..., 3, :, :] = rot[..., 2, :, :]
+    out[..., 4, :, :] = 1.0 - rot[..., 4, :, :]
+    return out
