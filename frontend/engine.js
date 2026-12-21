@@ -187,18 +187,50 @@ class NetEvaluator {
 
 // ─── Search ───────────────────────────────────────────────────────────────
 
+// Quiescence search (same as backend/minimax.py): at a leaf where the side to
+// move must capture, play the forced captures out before evaluating.
+const QUIESCENCE_PLIES = 6;
+
+function hasCapture(env) {
+    const moves = env.validMoves();
+    return moves.length > 0 && moves[0].jumps.length > 0;
+}
+
+async function staticEval(env, net) {
+    return net ? (await net.scores([env]))[0] : heuristicEval(env);
+}
+
+async function quiescence(env, net, ply, pliesLeft) {
+    if (env.winner !== null) return terminalScore(env, ply);
+    if (pliesLeft <= 0 || !hasCapture(env)) return staticEval(env, net);
+    const maximizing = env.current_player === RED;
+    let best = maximizing ? -Infinity : Infinity;
+    for (const m of env.validMoves()) {
+        const ch = env.clone();
+        ch.makeMove(m);
+        const s = await quiescence(ch, net, ply + 1, pliesLeft - 1);
+        best = maximizing ? Math.max(best, s) : Math.min(best, s);
+    }
+    return best;
+}
+
 async function minimax(env, depth, alpha, beta, net, ply) {
     if (env.winner !== null) return terminalScore(env, ply);
     const maximizing = env.current_player === RED;
-    if (depth === 0) return net ? (await net.scores([env]))[0] : heuristicEval(env);
+    if (depth === 0) return quiescence(env, net, ply, QUIESCENCE_PLIES);
 
     const moves = env.validMoves();
     const children = moves.map(m => { const ch = env.clone(); ch.makeMove(m); return ch; });
 
     if (depth === 1) {
         // Score every child at once: one batched network call
-        const scores = children.map(ch => ch.winner !== null ? terminalScore(ch, ply + 1) : null);
-        const pending = children.map((ch, i) => i).filter(i => scores[i] === null);
+        const scores = [], pending = [];
+        for (let i = 0; i < children.length; i++) {
+            const ch = children[i];
+            if (ch.winner !== null) scores.push(terminalScore(ch, ply + 1));
+            else if (QUIESCENCE_PLIES && hasCapture(ch)) scores.push(await quiescence(ch, net, ply + 1, QUIESCENCE_PLIES));
+            else { scores.push(null); pending.push(i); }
+        }
         if (pending.length) {
             const leaf = net ? await net.scores(pending.map(i => children[i]))
                              : pending.map(i => heuristicEval(children[i]));

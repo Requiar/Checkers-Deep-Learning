@@ -63,6 +63,40 @@ def terminal_score(env, ply):
     return 0.0  # DRAW
 
 
+# Leaf positions where the side to move must capture are "noisy": a static
+# evaluation there misses the exchange that is about to happen (horizon effect).
+# Quiescence search keeps following forced captures, up to this many plies,
+# and only evaluates once the position is quiet.
+QUIESCENCE_PLIES = 6
+
+
+def has_capture(env):
+    moves = env.get_valid_moves()
+    return bool(moves) and bool(moves[0].get("jumps"))
+
+
+def static_eval(env, model):
+    if model is not None:
+        return net_eval_batch(model, [env])[0]
+    return heuristic_eval(env)
+
+
+def quiescence(env, model, ply, plies_left):
+    """Evaluate a leaf, first resolving any forced captures (Red's point of view)."""
+    if env.winner is not None:
+        return terminal_score(env, ply)
+    if plies_left <= 0 or not has_capture(env):
+        return static_eval(env, model)
+    maximizing = env.current_player == P1
+    best = -math.inf if maximizing else math.inf
+    for move in env.get_valid_moves():  # all captures, since capturing is forced
+        child = env.clone()
+        child.make_move(move)
+        score = quiescence(child, model, ply + 1, plies_left - 1)
+        best = max(best, score) if maximizing else min(best, score)
+    return best
+
+
 def encode_boards(envs):
     """Encode a list of environments into a (N, 5, 8, 8) float tensor."""
     from backend.model import encode_board_np
@@ -95,9 +129,7 @@ def minimax(env, depth, alpha, beta, maximizing, model=None, ply=1):
         return terminal_score(env, ply), None
 
     if depth == 0:
-        if model is not None:
-            return net_eval_batch(model, [env])[0], None
-        return heuristic_eval(env), None
+        return quiescence(env, model, ply, QUIESCENCE_PLIES), None
 
     valid_moves = env.get_valid_moves()
     if not valid_moves:
@@ -112,10 +144,15 @@ def minimax(env, depth, alpha, beta, maximizing, model=None, ply=1):
     # One ply above the leaves: score every child in one batched network call.
     if depth == 1:
         scores = [None] * len(children)
-        pending = [i for i, ch in enumerate(children) if ch.winner is None]
+        pending = []
         for i, ch in enumerate(children):
             if ch.winner is not None:
                 scores[i] = terminal_score(ch, ply + 1)
+            elif QUIESCENCE_PLIES and has_capture(ch):
+                # Mid-exchange: play the captures out before trusting an evaluation
+                scores[i] = quiescence(ch, model, ply + 1, QUIESCENCE_PLIES)
+            else:
+                pending.append(i)
         if pending:
             if model is not None:
                 leaf_scores = net_eval_batch(model, [children[i] for i in pending])

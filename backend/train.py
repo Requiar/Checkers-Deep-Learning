@@ -51,6 +51,8 @@ BOTS_CONFIG = {
     "bot_v4_dropout":  {"layers": 4, "channels": 64, "dropout": 0.3,
                         "epochs": 6, "batch_size": 256, "lr": 1e-3},
 }
+# Weight of the game result vs. the material prior in each training target
+OUTCOME_WEIGHT = 0.5
 # Architecture used as the self-play generator during the iterations
 GENERATOR_CFG = BOTS_CONFIG["bot_v1_baseline"]
 
@@ -125,9 +127,30 @@ def generate_games(num_games, depth, temperature, state_dict=None, cfg=None,
     return np.concatenate(X), np.concatenate(Y).astype(np.float32), stats
 
 
+def soft_targets(X, Y, outcome_weight=0.5):
+    """
+    Blend each game-result label with a material-based prior.
+
+    Game results alone are very noisy (one result labels ~100 positions, and a
+    temperature-sampled game can be lost from a winning position), so a network
+    trained only on them memorises the training games: on new games it predicted
+    results worse than plain piece count. Mixing in a prior computed from the
+    position's material gives every position its own sensible target, and the
+    network then learns the positional corrections from the game results.
+    """
+    Xf = X.astype(np.float32)
+    men = Xf[:, 0].sum((1, 2)) - Xf[:, 1].sum((1, 2))
+    kings = Xf[:, 2].sum((1, 2)) - Xf[:, 3].sum((1, 2))
+    total = Xf[:, :4].sum((1, 2, 3))
+    material = (men + 1.5 * kings) * (1.0 + (24 - total) / 24.0)
+    s = np.tanh(material / 3.0)
+    prior = np.stack([0.45 * (1 + s), 0.45 * (1 - s)], axis=1)  # 10% left for draws
+    return (outcome_weight * Y + (1 - outcome_weight) * prior).astype(np.float32)
+
+
 def augment(X, Y):
     """Add the colour-flipped copy of every position (labels swap)."""
-    Xf = flip_colors(X.astype(np.float32)).astype(np.uint8)
+    Xf = flip_colors(X)  # stays uint8: no large float copy (matters on 8 GB machines)
     Yf = Y[:, ::-1].copy()
     return np.concatenate([X, Xf]), np.concatenate([Y, Yf])
 
@@ -212,7 +235,7 @@ def run_training(args):
     log["warm_start"] = {"games": args.warm_games, **stats}
 
     gen = CheckersNet(GENERATOR_CFG["layers"], GENERATOR_CFG["channels"], 0.0)
-    train_model(gen, X, Y, args.gen_epochs, GENERATOR_CFG["lr"], 256, device)
+    train_model(gen, X, soft_targets(X, Y, OUTCOME_WEIGHT), args.gen_epochs, GENERATOR_CFG["lr"], 256, device)
 
     # ── Step 2: self-play iterations with the network as leaf evaluator ──
     buf_X, buf_Y = [X], [Y]
@@ -229,19 +252,38 @@ def run_training(args):
         X, Y = np.concatenate(buf_X), np.concatenate(buf_Y)
         print(f"  replay buffer: {len(X)} positions  {stats}")
         # Continue training the generator from its current weights
-        train_model(gen, X, Y, args.gen_epochs, GENERATOR_CFG["lr"] * 0.5, 256, device, seed=it)
+        train_model(gen, X, soft_targets(X, Y, OUTCOME_WEIGHT), args.gen_epochs,
+                    GENERATOR_CFG["lr"] * 0.5, 256, device, seed=it)
         log["iterations"].append({"iteration": it, "games": args.games_per_iter, **stats,
                                   "buffer_positions": int(len(X))})
 
     save_buffer(X, Y)
+    with open(os.path.join(MODELS_DIR, "training_log.json"), "w") as f:
+        json.dump(log, f, indent=2)
+    train_final_bots(X, Y, device, gen_state=gen.state_dict())
 
-    # ── Step 3: train every catalog bot on the final replay buffer ──
+
+def train_final_bots(X, Y, device, gen_state=None, keep=(), only=()):
+    """
+    Step 3: train every catalog bot on the final replay buffer. The catalog is
+    rewritten after each bot, so an interrupted run can resume with
+    --final-only --keep <finished bots>.
+    """
+    Y = soft_targets(X, Y, OUTCOME_WEIGHT)
     catalog = {}
+    if keep and os.path.exists(CATALOG_PATH):
+        old = json.load(open(CATALOG_PATH))
+        catalog = {b: old[b] for b in keep if b in old}
     for bot_id, cfg in BOTS_CONFIG.items():
+        if only and bot_id not in only:
+            continue
+        if bot_id in keep:
+            print(f"\n[Final] Keeping existing {bot_id}")
+            continue
         print(f"\n[Final] Training {bot_id} {cfg}")
         model = CheckersNet(cfg["layers"], cfg["channels"], cfg["dropout"])
-        if bot_id == "bot_v1_baseline":
-            model.load_state_dict(gen.state_dict())  # keep the generator's progress
+        if bot_id == "bot_v1_baseline" and gen_state is not None:
+            model.load_state_dict(gen_state)  # keep the generator's progress
         tl, vl = train_model(model, X, Y, cfg["epochs"], cfg["lr"], cfg["batch_size"], device, seed=7)
         path = os.path.join(MODELS_DIR, f"{bot_id}.pt")
         torch.save(model.state_dict(), path)
@@ -253,7 +295,14 @@ def run_training(args):
             "train_losses": tl, "val_losses": vl,
             "weight_path": path,
         }
+        _write_catalog(catalog)
+    _write_catalog(catalog)
+    print("\nTraining complete. Catalog written to", CATALOG_PATH)
 
+
+def _write_catalog(catalog):
+    catalog = dict(catalog)
+    catalog.pop("bot_random", None)
     catalog["bot_random"] = {
         "name": "Random Move",
         "config": {"epochs": 0, "layers": 0, "channels": 0, "batch_size": 0, "dropout": 0, "lr": 0},
@@ -262,14 +311,10 @@ def run_training(args):
     }
     with open(CATALOG_PATH, "w") as f:
         json.dump(catalog, f, indent=4)
-    with open(os.path.join(MODELS_DIR, "training_log.json"), "w") as f:
-        json.dump(log, f, indent=2)
-
     ranking = EloRanking(alpha=0.01)
     for mid in catalog:
         ranking.set_rating(mid, 800 if mid == "bot_random" else 1000)
     ranking.save("backend/elo_ratings.json")
-    print("\nTraining complete. Catalog written to", CATALOG_PATH)
 
 
 def parse_args():
@@ -282,6 +327,11 @@ def parse_args():
     p.add_argument("--sp-depth", type=int, default=2)
     p.add_argument("--gen-epochs", type=int, default=4)
     p.add_argument("--buffer-chunks", type=int, default=4)
+    p.add_argument("--final-only", action="store_true",
+                   help="skip self-play; train the catalog bots on data/replay_buffer.npz")
+    p.add_argument("--keep", nargs="*", default=[],
+                   help="with --final-only: bots already trained (kept from catalog.json)")
+    p.add_argument("--only", nargs="*", default=[], help="with --final-only: train just these bots")
     a = p.parse_args()
     if a.quick:
         a.warm_games, a.iterations, a.games_per_iter, a.gen_epochs = 40, 1, 20, 1
@@ -291,4 +341,9 @@ def parse_args():
 
 
 if __name__ == "__main__":
-    run_training(parse_args())
+    args = parse_args()
+    if args.final_only:
+        buf = np.load(os.path.join(DATA_DIR, "replay_buffer.npz"))
+        train_final_bots(buf["X"], buf["Y"], pick_device(), keep=tuple(args.keep), only=tuple(args.only))
+    else:
+        run_training(args)
