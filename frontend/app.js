@@ -242,6 +242,8 @@ if (moveLimitSlider) {
     });
 }
 btnStart.addEventListener('click', startGame);
+// Re-orient the board as soon as the players are changed
+[p1Select, p2Select].forEach(sel => sel.addEventListener('change', () => { if (gameState) renderBoard(); }));
 
 async function updateWinProbability() {
     if (!gameState) return;
@@ -380,6 +382,10 @@ async function fetchValidMoves() {
     }
 }
 
+function isBoardFlipped() {
+    return p2Select.value === 'human' && p1Select.value !== 'human';
+}
+
 function renderBoard() {
     boardElement.innerHTML = '';
 
@@ -391,10 +397,14 @@ function renderBoard() {
         }
     }
 
-    // Always render with Red at the bottom (Standard Orientation)
-    for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-            
+    // The human's pieces always go at the bottom: when only White is human,
+    // rotate the board 180 degrees. Cells keep their logical (r, c) coordinates.
+    const flipped = isBoardFlipped();
+    for (let dr = 0; dr < 8; dr++) {
+        for (let dc = 0; dc < 8; dc++) {
+            const r = flipped ? 7 - dr : dr;
+            const c = flipped ? 7 - dc : dc;
+
             const cell = document.createElement('div');
             cell.dataset.r = r;
             cell.dataset.c = c;
