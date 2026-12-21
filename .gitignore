@@ -7,3 +7,4 @@ backup_old_models/
 .DS_Store
 train.log
 !backend/models/*.pt
+*.log

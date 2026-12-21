@@ -1,0 +1,142 @@
+{
+  "bot_v1_baseline": {
+    "name": "V1 Baseline",
+    "config": {
+      "layers": 4,
+      "channels": 64,
+      "dropout": 0.0,
+      "epochs": 6,
+      "batch_size": 256,
+      "lr": 0.001
+    },
+    "training_samples": 1260944,
+    "final_train_loss": 0.8865,
+    "final_val_loss": 0.8953,
+    "train_losses": [
+      0.9475,
+      0.9321,
+      0.9219,
+      0.9093,
+      0.8961,
+      0.8865
+    ],
+    "val_losses": [
+      0.9373,
+      0.9278,
+      0.916,
+      0.9058,
+      0.8974,
+      0.8953
+    ],
+    "onnx_path": "models/bot_v1_baseline.onnx"
+  },
+  "bot_v2_deep": {
+    "name": "V2 Deep",
+    "config": {
+      "layers": 6,
+      "channels": 96,
+      "dropout": 0.1,
+      "epochs": 6,
+      "batch_size": 256,
+      "lr": 0.0007
+    },
+    "training_samples": 1260944,
+    "final_train_loss": 0.8808,
+    "final_val_loss": 0.89,
+    "train_losses": [
+      0.9496,
+      0.9339,
+      0.9227,
+      0.9082,
+      0.8927,
+      0.8808
+    ],
+    "val_losses": [
+      0.9353,
+      0.9466,
+      0.9167,
+      0.9024,
+      0.8924,
+      0.89
+    ],
+    "onnx_path": "models/bot_v2_deep.onnx"
+  },
+  "bot_v3_fast": {
+    "name": "V3 Fast",
+    "config": {
+      "layers": 2,
+      "channels": 32,
+      "dropout": 0.0,
+      "epochs": 6,
+      "batch_size": 256,
+      "lr": 0.001
+    },
+    "training_samples": 1260944,
+    "final_train_loss": 0.8974,
+    "final_val_loss": 0.9035,
+    "train_losses": [
+      0.9518,
+      0.9335,
+      0.9243,
+      0.9138,
+      0.9038,
+      0.8974
+    ],
+    "val_losses": [
+      0.9445,
+      0.9281,
+      0.9195,
+      0.9103,
+      0.9047,
+      0.9035
+    ],
+    "onnx_path": "models/bot_v3_fast.onnx"
+  },
+  "bot_v4_dropout": {
+    "name": "V4 Dropout",
+    "config": {
+      "layers": 4,
+      "channels": 64,
+      "dropout": 0.3,
+      "epochs": 6,
+      "batch_size": 256,
+      "lr": 0.001
+    },
+    "training_samples": 1260944,
+    "final_train_loss": 0.895,
+    "final_val_loss": 0.8993,
+    "train_losses": [
+      0.9519,
+      0.9375,
+      0.9277,
+      0.9161,
+      0.904,
+      0.895
+    ],
+    "val_losses": [
+      0.9362,
+      0.9294,
+      0.919,
+      0.908,
+      0.9013,
+      0.8993
+    ],
+    "onnx_path": "models/bot_v4_dropout.onnx"
+  },
+  "bot_random": {
+    "name": "Random Move",
+    "config": {
+      "epochs": 0,
+      "layers": 0,
+      "channels": 0,
+      "batch_size": 0,
+      "dropout": 0,
+      "lr": 0
+    },
+    "training_samples": 0,
+    "final_train_loss": 0.0,
+    "final_val_loss": 0.0,
+    "train_losses": [],
+    "val_losses": []
+  }
+}

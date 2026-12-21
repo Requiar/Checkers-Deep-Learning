@@ -1,7 +1,7 @@
 {
-    "bot_random": 966.8630261924015,
-    "bot_v4_dropout": 979.0413513568758,
-    "bot_v1_baseline": 927.3512665400207,
-    "bot_v2_deep": 976.6047630749856,
-    "bot_v3_fast": 950.1395928357164
+    "bot_v1_baseline": 1000,
+    "bot_v2_deep": 1000,
+    "bot_v3_fast": 1000,
+    "bot_v4_dropout": 1000,
+    "bot_random": 800
 }

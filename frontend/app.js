@@ -391,7 +391,10 @@ async function fetchEval(modelId, container, textEl, fillEl, labelEl, labelText)
         // The endpoint returns win_probability from perspective of CURRENT player.
         // We want to map this purely to Red (P1) vs White (P2).
         let redAdvantage = data.win_probability;
-        if (gameState.current_player === P2) {
+        if (data.p_red !== undefined && data.p_red + data.p_white > 0) {
+            // Two-headed model: split the bar by Red's share of the decisive outcomes
+            redAdvantage = data.p_red / (data.p_red + data.p_white);
+        } else if (gameState.current_player === P2) {
              redAdvantage = 1.0 - redAdvantage;
         }
         
