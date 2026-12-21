@@ -1,13 +1,15 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import numpy as np
+from backend.checkers_logic import P1, P2, P1_KING, P2_KING
 
 class ResidualBlock(nn.Module):
     def __init__(self, channels):
         super(ResidualBlock, self).__init__()
-        self.conv1 = nn.Conv2d(channels, channels, kernel_size=3, padding=1)
+        self.conv1 = nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=False)
         self.bn1 = nn.BatchNorm2d(channels)
-        self.conv2 = nn.Conv2d(channels, channels, kernel_size=3, padding=1)
+        self.conv2 = nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=False)
         self.bn2 = nn.BatchNorm2d(channels)
 
     def forward(self, x):
@@ -18,49 +20,80 @@ class ResidualBlock(nn.Module):
         return F.relu(x)
 
 class CheckersNet(nn.Module):
-    def __init__(self, action_size=128, num_res_blocks=4, channels=64, dropout_rate=0.0):
+    """
+    Two-Headed Residual CNN per Professor Cho's methodology.
+    """
+    def __init__(self, num_res_blocks=4, channels=64, dropout_rate=0.2):
         super(CheckersNet, self).__init__()
-        # Input: 5 channels x 8 x 8 
-        # (empty, P1, P2, P1_King, P2_King)
-        self.num_res_blocks = num_res_blocks
-        self.channels = channels
-        self.dropout_rate = dropout_rate
-        
-        self.conv_in = nn.Conv2d(5, channels, kernel_size=3, padding=1)
+        # Input: 5 channels (Red, White, Red_King, White_King, Turn)
+        self.conv_in = nn.Conv2d(5, channels, kernel_size=3, padding=1, bias=False)
         self.bn_in = nn.BatchNorm2d(channels)
         
         self.res_blocks = nn.ModuleList([
             ResidualBlock(channels) for _ in range(num_res_blocks)
         ])
         
-        # Policy Head
-        self.policy_conv = nn.Conv2d(channels, 2, kernel_size=1)
-        self.policy_bn = nn.BatchNorm2d(2)
-        self.policy_fc = nn.Linear(2 * 8 * 8, action_size)
+        self.flattened_size = channels * 8 * 8
         
-        # Value Head
-        self.value_conv = nn.Conv2d(channels, 1, kernel_size=1)
-        self.value_bn = nn.BatchNorm2d(1)
-        self.value_fc1 = nn.Linear(1 * 8 * 8, 32)
-        self.value_dropout = nn.Dropout(dropout_rate)
-        self.value_fc2 = nn.Linear(32, 1)
+        # Head 1: P(Red Win)
+        self.head_red_win = nn.Sequential(
+            nn.Linear(self.flattened_size, 128),
+            nn.ReLU(),
+            nn.Dropout(dropout_rate),
+            nn.Linear(128, 1),
+            nn.Sigmoid()
+        )
+        
+        # Head 2: P(White Win)
+        self.head_white_win = nn.Sequential(
+            nn.Linear(self.flattened_size, 128),
+            nn.ReLU(),
+            nn.Dropout(dropout_rate),
+            nn.Linear(128, 1),
+            nn.Sigmoid()
+        )
 
     def forward(self, x):
         x = F.relu(self.bn_in(self.conv_in(x)))
         for block in self.res_blocks:
             x = block(x)
             
-        # Policy
-        p = F.relu(self.policy_bn(self.policy_conv(x)))
-        p = p.reshape(p.size(0), -1)
-        policy_logits = self.policy_fc(p)
+        x = x.view(x.size(0), -1)
+        p_red = self.head_red_win(x).squeeze(-1)
+        p_white = self.head_white_win(x).squeeze(-1)
         
-        # Value
-        v = F.relu(self.value_bn(self.value_conv(x)))
-        v = v.reshape(v.size(0), -1)
-        v = F.relu(self.value_fc1(v))
-        if self.dropout_rate > 0:
-            v = self.value_dropout(v)
-        value = torch.tanh(self.value_fc2(v))
-        
-        return policy_logits, value
+        return p_red, p_white
+
+def encode_board(state):
+    """
+    Encode board state into 5-channel tensor [8, 8, 5] (absolute encoding).
+    Format per professor:
+        Channel 0: Red pieces (P1)
+        Channel 1: White pieces (P2)
+        Channel 2: Red kings (P1_KING)
+        Channel 3: White kings (P2_KING)
+        Channel 4: Turn indicator (1.0 for Red's turn, 0.0 for White's turn)
+    """
+    board = state["board"]
+    current_player = state.get("current_player", P1)
+    
+    encoded = np.zeros((5, 8, 8), dtype=np.float32)
+    
+    # Piece identifiers: P1=1, P2=2, P1_KING=3, P2_KING=4
+    for r in range(8):
+        for c in range(8):
+            piece = board[r][c]
+            if piece == P1:
+                encoded[0, r, c] = 1.0
+            elif piece == P2:
+                encoded[1, r, c] = 1.0
+            elif piece == P1_KING:
+                encoded[2, r, c] = 1.0
+            elif piece == P2_KING:
+                encoded[3, r, c] = 1.0
+                
+    # Turn Indicator (4)
+    if current_player == P1:
+        encoded[4, :, :] = 1.0
+    
+    return torch.tensor(encoded).unsqueeze(0)  # Add batch dimension

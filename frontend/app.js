@@ -67,6 +67,7 @@ const tStandingsBody = document.getElementById('t-standings-body');
 
 let tourneyActive = false;
 let tourneyStopped = false;
+let abortController = null; // AbortController for cancelling in-flight tournament fetches
 let modelRecords = {}; // { model_id: { w:0, l:0, d:0, elo:1000 } }
 
 // Board Represents
@@ -79,10 +80,29 @@ const P2_KING = 4;
 // Initialization
 async function initializeApp() {
     try {
-        const response = await fetch(`${API_URL}/bots`);
-        const data = await response.json();
-        availableModels = data.bots;
+        let response = await fetch(`${API_URL}/models`);
         
+        // Robust Fallback: Try /api/bots if /api/models fails or 404s
+        if (!response.ok) {
+            console.warn("/api/models failed, falling back to /api/bots");
+            response = await fetch(`${API_URL}/bots`);
+        }
+
+        if (!response.ok) throw new Error("Both model endpoints failed");
+
+        const data = await response.json();
+        const rawModels = data.models || data.bots || [];
+
+        // FRONTEND SANITIZER: Forcefully strip "Bot" and "Engine" from names
+        availableModels = rawModels.map(m => {
+            const cleanName = m.name
+                .replace(/Bot/g, "")
+                .replace(/Engine/g, "")
+                .trim();
+            return { ...m, name: cleanName };
+        });
+        
+        // Populate Dropdowns
         let modelOptionsHTML = '';
         availableModels.forEach(model => {
             modelOptionsHTML += `<option value="${model.id}">${model.name} (Elo: ${Math.round(model.elo)})</option>`;
@@ -92,9 +112,9 @@ async function initializeApp() {
         p2Select.innerHTML = `<option value="human">Human</option>` + modelOptionsHTML;
         
         // Default P2 to the baseline model if it exists
-        if(availableModels.length > 0) p2Select.value = availableModels[0].id;
+        if (availableModels.length > 0) p2Select.value = availableModels[0].id;
         
-        // Initialize with starting board visual
+        // Initialize Core State
         gameState = getInitialState();
         stateHistory = [JSON.parse(JSON.stringify(gameState))];
         currentHistoryIndex = 0;
@@ -103,12 +123,15 @@ async function initializeApp() {
         updateStatus();
         updateWinProbability();
         
+        // Initialize Panels
         initTourneyRecords();
         renderStandings();
         updateInfoButtons();
+        populateTourneyCheckboxes();
         
     } catch (err) {
-        console.error("Failed to load bots:", err);
+        console.error("Critical: Failed to initialize models", err);
+        statusText.textContent = "Error Loading Models";
     }
 }
 
@@ -149,7 +172,7 @@ function showModelDetails(modelId) {
         <table class="details-table">
             <tr><th>Training Samples</th><td>${model.training_samples.toLocaleString()}</td></tr>
             <tr><th>Self-Play Games</th><td>${model.config.num_games}</td></tr>
-            <tr><th>MCTS Sim Depth</th><td>${model.config.gen_depth}</td></tr>
+            <tr><th>Minimax Depth (Training)</th><td>${model.config.gen_depth}</td></tr>
         </table>
 
         <div class="details-section-title">Performance Metrics</div>
@@ -195,6 +218,22 @@ function initTourneyRecords() {
     });
 }
 
+function populateTourneyCheckboxes() {
+    const container = document.getElementById('t-model-checkboxes');
+    if (!container) return;
+    container.innerHTML = '';
+    availableModels.forEach(model => {
+        const label = document.createElement('label');
+        label.style.cssText = 'display:flex; align-items:center; gap:0.5rem; font-size:0.85rem; color:var(--text-primary); cursor:pointer;';
+        label.innerHTML = `
+            <input type="checkbox" data-model-id="${model.id}" checked
+                style="width:14px; height:14px; accent-color: var(--secondary-color); cursor:pointer;">
+            <span>${model.name}</span>
+        `;
+        container.appendChild(label);
+    });
+}
+
 function renderStandings() {
     // Sort by Elo descending
     const sorted = Object.entries(modelRecords).sort((a, b) => b[1].elo - a[1].elo);
@@ -204,9 +243,9 @@ function renderStandings() {
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td>#${index + 1}</td>
-            <td style="color: var(--primary-color);">${data.name}</td>
+            <td style="color: #ffcc33; font-weight: 600;">${data.name}</td>
             <td style="font-weight: bold;">${data.elo}</td>
-            <td><span style="color:#2c3e50">${data.w}</span> - <span style="color:#5a5a5a">${data.l}</span> - <span style="color:#a0a0a0">${data.d}</span></td>
+            <td><span style="color:#e8e8e8">${data.w}</span> - <span style="color:#a0a0a0">${data.l}</span> - <span style="color:#606060">${data.d}</span></td>
         `;
         tStandingsBody.appendChild(tr);
     });
@@ -298,6 +337,7 @@ tResetBtn.addEventListener('click', async () => {
 tStartBtn.addEventListener('click', () => {
     if (tourneyActive) {
         tourneyStopped = true;
+        if (abortController) abortController.abort(); // Cancel the in-flight fetch immediately
     } else {
         startLiveTournament();
     }
@@ -307,38 +347,38 @@ btnStart.addEventListener('click', startGame);
 async function updateWinProbability() {
     if (!gameState) return;
     
-    const p1BotId = p1Select.value !== "human" ? p1Select.value : null;
-    const p2BotId = p2Select.value !== "human" ? p2Select.value : null;
+    const p1ModelId = p1Select.value !== "human" ? p1Select.value : null;
+    const p2ModelId = p2Select.value !== "human" ? p2Select.value : null;
     
     // If both human, display evaluation from first model but only one bar
-    if (!p1BotId && !p2BotId) {
+    if (!p1ModelId && !p2ModelId) {
         if (availableModels.length > 0) {
-            await fetchEval(availableModels[0].id, p2ProbContainer, p2ProbText, p2ProbFill, p2ProbLabel, "Engine Opinion");
+            await fetchEval(availableModels[0].id, p2ProbContainer, p2ProbText, p2ProbFill, p2ProbLabel, "Evaluation");
             p1ProbContainer.classList.add('hidden');
         }
         return;
     }
 
-    if (p1BotId) {
+    if (p1ModelId) {
         p1ProbContainer.classList.remove('hidden');
-        const modelName = availableModels.find(m => m.id === p1BotId)?.name || "P1 Model";
-        await fetchEval(p1BotId, p1ProbContainer, p1ProbText, p1ProbFill, p1ProbLabel, `${modelName}'s View`);
+        const modelName = availableModels.find(m => m.id === p1ModelId)?.name || "P1 Model";
+        await fetchEval(p1ModelId, p1ProbContainer, p1ProbText, p1ProbFill, p1ProbLabel, `${modelName}'s View`);
     } else {
         p1ProbContainer.classList.add('hidden');
     }
 
-    if (p2BotId) {
+    if (p2ModelId) {
         p2ProbContainer.classList.remove('hidden');
-        const modelName = availableModels.find(m => m.id === p2BotId)?.name || "P2 Model";
-        await fetchEval(p2BotId, p2ProbContainer, p2ProbText, p2ProbFill, p2ProbLabel, `${modelName}'s View`);
+        const modelName = availableModels.find(m => m.id === p2ModelId)?.name || "P2 Model";
+        await fetchEval(p2ModelId, p2ProbContainer, p2ProbText, p2ProbFill, p2ProbLabel, `${modelName}'s View`);
     } else {
         p2ProbContainer.classList.add('hidden');
     }
 }
 
-async function fetchEval(botId, container, textEl, fillEl, labelEl, labelText) {
+async function fetchEval(modelId, container, textEl, fillEl, labelEl, labelText) {
     try {
-        const payload = { state: gameState, model_id: botId };
+        const payload = { state: gameState, model_id: modelId };
         const response = await fetch(`${API_URL}/win-probability`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -362,18 +402,19 @@ async function fetchEval(botId, container, textEl, fillEl, labelEl, labelText) {
         fillEl.style.width = `${redPct}%`;
         
     } catch (err) {
-        console.error(`Failed to fetch win probability for ${botId}`, err);
+        console.error(`Failed to fetch win probability for ${modelId}`, err);
     }
 }
 
 async function startLiveTournament() {
     if (availableModels.length < 2) {
-        alert("Not enough bots to run a tournament.");
+        alert("Not enough models to run a tournament.");
         return;
     }
     
     tourneyActive = true;
     tourneyStopped = false;
+    abortController = new AbortController();
     tStartBtn.textContent = "Stop";
     tStartBtn.style.background = "#333333";
     tResetBtn.disabled = true;
@@ -386,14 +427,31 @@ async function startLiveTournament() {
     const depth = parseInt(tDepthInput.value);
     const temp = parseFloat(tTempInput.value);
     
+    // Build schedule from only the checked models
+    const checkboxes = document.querySelectorAll('#t-model-checkboxes input[type=checkbox]');
+    const selectedIds = Array.from(checkboxes)
+        .filter(cb => cb.checked)
+        .map(cb => cb.dataset.modelId);
+    const selectedModels = availableModels.filter(m => selectedIds.includes(m.id));
+
+    if (selectedModels.length < 2) {
+        alert("Please select at least 2 models for the tournament.");
+        tourneyActive = false;
+        tStartBtn.textContent = "Start Stream";
+        tStartBtn.style.background = '';
+        tResetBtn.disabled = false;
+        tCloseBtn.disabled = false;
+        tStatus.textContent = "IDLE";
+        return;
+    }
+
     // Generate schedule
     let schedule = [];
-    for (let i = 0; i < availableModels.length; i++) {
-        for (let j = i + 1; j < availableModels.length; j++) {
+    for (let i = 0; i < selectedModels.length; i++) {
+        for (let j = i + 1; j < selectedModels.length; j++) {
             for (let g = 0; g < gamesPerPair; g++) {
-                // Alternate red/white
-                if (g % 2 === 0) schedule.push([availableModels[i].id, availableModels[j].id]);
-                else schedule.push([availableModels[j].id, availableModels[i].id]);
+                if (g % 2 === 0) schedule.push([selectedModels[i].id, selectedModels[j].id]);
+                else schedule.push([selectedModels[j].id, selectedModels[i].id]);
             }
         }
     }
@@ -401,17 +459,17 @@ async function startLiveTournament() {
     const totalGames = schedule.length;
     let gamesPlayed = 0;
     
-    for (const [bot1, bot2] of schedule) {
+    for (const [model1Id, model2Id] of schedule) {
         if (tourneyStopped) break;
         gamesPlayed++;
-        const n1 = modelRecords[bot1].name;
-        const n2 = modelRecords[bot2].name;
+        const n1 = modelRecords[model1Id].name;
+        const n2 = modelRecords[model2Id].name;
         
         tProgressLog.innerHTML = `Match <span style="color:#00f2fe">${gamesPlayed}</span> of ${totalGames}<br><strong>${n1}</strong> vs <strong>${n2}</strong>...`;
         
         const payload = {
-            model1_id: bot1,
-            model2_id: bot2,
+            model1_id: model1Id,
+            model2_id: model2Id,
             search_depth: depth,
             temperature: temp,
             max_moves: maxMoves
@@ -421,29 +479,34 @@ async function startLiveTournament() {
             const response = await fetch(`${API_URL}/simulate-match`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payload),
+                signal: abortController.signal // Allow this fetch to be cancelled
             });
             const data = await response.json();
             
             // Record outcomes locally
-            if (data.winner_id === bot1) {
-                modelRecords[bot1].w += 1;
-                modelRecords[bot2].l += 1;
-            } else if (data.winner_id === bot2) {
-                modelRecords[bot2].w += 1;
-                modelRecords[bot1].l += 1;
+            if (data.winner_id === model1Id) {
+                modelRecords[model1Id].w += 1;
+                modelRecords[model2Id].l += 1;
+            } else if (data.winner_id === model2Id) {
+                modelRecords[model2Id].w += 1;
+                modelRecords[model1Id].l += 1;
             } else {
-                modelRecords[bot1].d += 1;
-                modelRecords[bot2].d += 1;
+                modelRecords[model1Id].d += 1;
+                modelRecords[model2Id].d += 1;
             }
             
             // Update live elos
-            modelRecords[bot1].elo = Math.round(data.new_elo_1);
-            modelRecords[bot2].elo = Math.round(data.new_elo_2);
+            modelRecords[model1Id].elo = Math.round(data.new_elo_1);
+            modelRecords[model2Id].elo = Math.round(data.new_elo_2);
             
             renderStandings();
             
         } catch (e) {
+            if (e.name === 'AbortError') {
+                // User clicked Stop — exit cleanly without logging an error
+                break;
+            }
             console.error("Match failed:", e);
             tProgressLog.textContent = "Error simulating match. Discarding.";
         }

@@ -9,6 +9,7 @@ to evaluate leaf nodes, making it fast enough to generate hundreds of games.
 import math
 import random
 import numpy as np
+import torch
 from backend.checkers_logic import CheckersEnvironment, P1, P2, P1_KING, P2_KING, EMPTY
 
 
@@ -46,7 +47,7 @@ def heuristic_eval(env):
     return score
 
 
-def minimax(env, depth, alpha, beta, maximizing):
+def minimax(env, depth, alpha, beta, maximizing, model=None):
     """
     Minimax with alpha-beta pruning.
     
@@ -69,6 +70,18 @@ def minimax(env, depth, alpha, beta, maximizing):
             return 0.0, None
     
     if depth == 0:
+        if model is not None:
+            # Use the CNN value head as the leaf evaluator (the professor's approach)
+            # encode_board is imported lazily to avoid circular imports
+            from backend.model import encode_board
+            board_tensor = encode_board(env.get_state())
+            with torch.no_grad():
+                # Two-Headed output: (p_red, p_white)
+                p_red, p_white = model(board_tensor)
+                # Professor's heuristic scaling: (Red Win Prob - White Win Prob) * 20
+                eval_score = (p_red.item() - p_white.item()) * 20.0
+                
+            return eval_score, None
         return heuristic_eval(env), None
     
     valid_moves = env.get_valid_moves()
@@ -88,7 +101,7 @@ def minimax(env, depth, alpha, beta, maximizing):
             child_env.set_state(env.get_state())
             child_env.make_move(move)
             
-            eval_score, _ = minimax(child_env, depth - 1, alpha, beta, False)
+            eval_score, _ = minimax(child_env, depth - 1, alpha, beta, False, model)
             if eval_score > max_eval:
                 max_eval = eval_score
                 best_move = move
@@ -103,7 +116,7 @@ def minimax(env, depth, alpha, beta, maximizing):
             child_env.set_state(env.get_state())
             child_env.make_move(move)
             
-            eval_score, _ = minimax(child_env, depth - 1, alpha, beta, True)
+            eval_score, _ = minimax(child_env, depth - 1, alpha, beta, True, model)
             if eval_score < min_eval:
                 min_eval = eval_score
                 best_move = move
@@ -113,10 +126,13 @@ def minimax(env, depth, alpha, beta, maximizing):
         return min_eval, best_move
 
 
-def get_best_move_minimax(env, depth=4, temperature=1.0):
+def get_best_move_minimax(env, depth=4, temperature=1.0, model=None):
     """
     Select a move using minimax scores + softmax temperature sampling.
     
+    If `model` is provided (a CheckersNet), it is used as the leaf node evaluator
+    instead of the piece-count heuristic — matching the professor's approach.
+
     At temperature=0, always picks the best move (greedy).
     At higher temperatures, samples proportionally to score quality.
     """
@@ -135,7 +151,7 @@ def get_best_move_minimax(env, depth=4, temperature=1.0):
         child_env.set_state(env.get_state())
         child_env.make_move(move)
         
-        score, _ = minimax(child_env, depth - 1, -math.inf, math.inf, not maximizing)
+        score, _ = minimax(child_env, depth - 1, -math.inf, math.inf, not maximizing, model)
         scores.append(score)
     
     scores = np.array(scores, dtype=np.float64)
