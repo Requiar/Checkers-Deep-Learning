@@ -122,41 +122,90 @@ p1InfoBtn.addEventListener('click', () => showModelDetails(p1Select.value));
 p2InfoBtn.addEventListener('click', () => showModelDetails(p2Select.value));
 detailsCloseBtn.addEventListener('click', () => detailsModal.classList.add('hidden'));
 
-function showModelDetails(modelId) {
+// Static training/benchmark summaries shipped with the models (see backend/export_onnx.py)
+let trainingInfoCache = null;
+async function loadTrainingInfo() {
+    if (trainingInfoCache) return trainingInfoCache;
+    const get = async (f) => { try { return await (await fetch(`models/${f}`)).json(); } catch { return null; } };
+    trainingInfoCache = { log: await get('training_log.json'), bench: await get('benchmark.json') };
+    return trainingInfoCache;
+}
+
+// Exact parameter count of a CheckersNet (see backend/model.py)
+function countParams(blocks, ch) {
+    const convIn = 5 * ch * 9 + 2 * ch;              // 3x3 input conv (no bias) + batch norm
+    const block = 2 * (ch * ch * 9 + 2 * ch);        // two 3x3 convs + batch norms
+    const head = (ch * 64 * 128 + 128) + (128 + 1);  // FC 128 -> FC 1
+    return convIn + blocks * block + 2 * head;
+}
+
+const row = (label, value) => `<tr><th>${label}</th><td>${value}</td></tr>`;
+const pct = r => r ? `${r.W}-${r.D}-${r.L} (${Math.round((r.W + r.D / 2) / (r.W + r.D + r.L) * 100)}%)` : 'n/a';
+
+async function showModelDetails(modelId) {
     const model = availableModels.find(m => m.id === modelId);
     if (!model) return;
-
     detailsTitle.textContent = model.name;
-    
+
+    if (modelId === 'bot_random') {
+        detailsBody.innerHTML = `
+            <div class="details-section-title">How it plays</div>
+            <p style="color: var(--text-secondary); line-height: 1.5;">Picks a uniformly random legal move. It has no network and does no search, and serves as the weakest baseline.</p>`;
+        detailsModal.classList.remove('hidden');
+        return;
+    }
+
+    const cfg = model.config;
+    const { log, bench } = await loadTrainingInfo();
+    const warm = log && log.warm_start;
+    const iters = (log && log.iterations) || [];
+    const selfPlayGames = iters.reduce((a, it) => a + it.games, 0);
+    const results = bench && bench.results && bench.results[modelId];
+
     let html = `
         <div class="details-section-title">Neural Architecture</div>
         <table class="details-table">
-            <tr><th>Hidden Layers</th><td>${model.config.layers}</td></tr>
-            <tr><th>Channels per Layer</th><td>${model.config.channels}</td></tr>
-            <tr><th>Dropout Rate</th><td>${model.config.dropout}</td></tr>
+            ${row('Type', 'Residual CNN, two value heads: P(Black wins), P(White wins)')}
+            ${row('Residual Blocks', cfg.layers)}
+            ${row('Channels per Block', cfg.channels)}
+            ${row('Head', 'FC 128 → dropout → FC 1 → sigmoid (×2)')}
+            ${row('Dropout Rate', cfg.dropout)}
+            ${row('Parameters', countParams(cfg.layers, cfg.channels).toLocaleString())}
         </table>
 
         <div class="details-section-title">Training Hyperparameters</div>
         <table class="details-table">
-            <tr><th>Learning Rate</th><td>${model.config.lr}</td></tr>
-            <tr><th>Discount Factor (γ)</th><td>${model.config.discount}</td></tr>
-            <tr><th>Epochs</th><td>${model.config.epochs}</td></tr>
+            ${row('Optimizer', `AdamW, one-cycle schedule, peak LR ${cfg.lr}`)}
+            ${row('Epochs', cfg.epochs)}
+            ${row('Batch Size', cfg.batch_size)}
+            ${row('Loss', 'Binary cross-entropy on each head, summed')}
+            ${row('Targets', '50% game result + 50% material-based prior')}
         </table>
-        
+
         <div class="details-section-title">Dataset & Generation</div>
         <table class="details-table">
-            <tr><th>Training Samples</th><td>${model.training_samples.toLocaleString()}</td></tr>
-            <tr><th>Self-Play Games</th><td>${model.config.num_games}</td></tr>
-            <tr><th>Minimax Depth (Training)</th><td>${model.config.gen_depth}</td></tr>
+            ${row('Training Positions', model.training_samples.toLocaleString() + ' (incl. colour-flipped copies)')}
+            ${warm ? row('Warm-start Games', `${warm.games.toLocaleString()} (piece-count minimax, depth 3)`) : ''}
+            ${iters.length ? row('Self-play Games', `${selfPlayGames.toLocaleString()} over ${iters.length} rounds (network minimax, depth 2)`) : ''}
         </table>
 
         <div class="details-section-title">Performance Metrics</div>
         <table class="details-table">
-            <tr><th>Final Training Loss</th><td>${model.final_train_loss.toFixed(6)}</td></tr>
-            <tr><th>Final Validation Loss</th><td>${model.final_val_loss.toFixed(6)}</td></tr>
-        </table>
-    `;
-    
+            ${row('Final Training Loss', model.final_train_loss.toFixed(4))}
+            ${row('Final Validation Loss', model.final_val_loss.toFixed(4))}
+        </table>`;
+
+    if (results) {
+        html += `
+        <div class="details-section-title">Benchmark (depth ${bench.bot_depth}, ${bench.games_per_pairing} games each, W-D-L)</div>
+        <table class="details-table">
+            ${row('vs Random', pct(results['Random']))}
+            ${row('vs Piece-count Minimax d2', pct(results['Minimax d2']))}
+            ${row('vs Piece-count Minimax d3', pct(results['Minimax d3']))}
+            ${row('vs Piece-count Minimax d4', pct(results['Minimax d4']))}
+        </table>`;
+    }
+
     detailsBody.innerHTML = html;
     detailsModal.classList.remove('hidden');
 }
