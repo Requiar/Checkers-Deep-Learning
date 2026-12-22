@@ -47,6 +47,10 @@ try:
         if model_id == "bot_random":
             model_agents[model_id] = "RANDOM"
             continue
+        if data.get("agent") == "heuristic":
+            # Minimax with the piece-count evaluation: no network to load
+            model_agents[model_id] = "HEURISTIC"
+            continue
             
         cfg = data["config"]
         # Instantiate model with its specific shape

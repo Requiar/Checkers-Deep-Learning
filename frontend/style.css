@@ -67,9 +67,107 @@ h1 span {
 .game-area {
   display: flex;
   justify-content: center;
-  gap: 3rem;
-  align-items: flex-start;
-  flex-wrap: wrap;
+}
+
+/* Board in the middle; evaluation bars and settings stacked beneath it,
+   all as wide as the board. */
+.board-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: fit-content;
+  max-width: 100%;
+}
+/* Only the board sets the column's width; the panels below just fill it */
+.board-column > :not(.board-container) {
+  contain: inline-size;
+}
+.board { width: max-content; }
+
+.prob-container.glassmorphism {
+  padding: 0.8rem 1rem;
+  min-width: unset;
+}
+.prob-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+/* Each bot's bar fills with its own chance of winning, in its piece colour */
+.prob-bar-bg {
+  width: 100%;
+  height: 10px;
+  background: rgba(245, 230, 211, 0.14);
+  border: 1px solid rgba(212, 168, 67, 0.35);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.prob-bar-fill {
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, #1c1c1c, #6a6a6a);
+  border-right: 2px solid var(--secondary-color);
+  transition: width 0.5s ease;
+}
+.prob-bar-fill.white-fill {
+  background: linear-gradient(90deg, #b8a088, #f5e6d3);
+}
+
+.control-panel.glassmorphism {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  min-width: unset;
+}
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.status-row .legend { margin-top: 0; }
+.player-config {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.field-label {
+  font-size: 0.8rem;
+  display: block;
+  margin-bottom: 0.3rem;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+.settings-row .slider-group {
+  border-top: none;
+  padding-top: 0;
+}
+.history-panel {
+  padding-top: 1rem;
+  border-top: 1px solid var(--glass-border);
+}
+.history-panel h3 {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 400;
+}
+.history-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+.history-controls .btn {
+  flex: 1;
+  padding: 6px;
+  font-size: 0.8rem;
 }
 
 /* Checkers Board */
@@ -204,7 +302,7 @@ h1 span {
 #game-status-text {
   font-size: 1.4rem;
   font-weight: 700;
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
   color: var(--secondary-color);
 }
 
@@ -427,11 +525,7 @@ input[type=range]::-webkit-slider-runnable-track {
 @keyframes spin { 100% { transform: rotate(360deg); } }
 
 @media (max-width: 768px) {
-  .game-area {
-    flex-direction: column;
-    align-items: center;
-    gap: 2rem;
-  }
+  .player-config, .settings-row { grid-template-columns: 1fr; }
   .board {
     grid-template-columns: repeat(8, 40px);
     grid-template-rows: repeat(8, 40px);
@@ -443,7 +537,7 @@ input[type=range]::-webkit-slider-runnable-track {
 
 /* Info Icon */
 .info-icon {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(245, 230, 211, 0.14);
   border: 1px solid var(--glass-border);
   color: var(--text-secondary);
   width: 32px;
