@@ -435,8 +435,71 @@ function isBoardFlipped() {
     return p2Select.value === 'human' && p1Select.value !== 'human';
 }
 
-function renderBoard() {
+// The board's 64 cells are built once and then updated in place, so a move only
+// touches the squares that changed (no full-board redraw / flash). A single
+// moved piece slides from its old square to its new one; captured pieces fade.
+let boardCells = null;        // boardCells[r][c] -> cell element (logical coordinates)
+let boardBuiltFlipped = null; // orientation the cells were built for
+let shownBoard = null;        // board currently drawn
+
+function buildBoardCells(flipped) {
     boardElement.innerHTML = '';
+    boardCells = Array.from({ length: 8 }, () => new Array(8));
+    for (let dr = 0; dr < 8; dr++) {
+        for (let dc = 0; dc < 8; dc++) {
+            const r = flipped ? 7 - dr : dr;
+            const c = flipped ? 7 - dc : dc;
+            const cell = document.createElement('div');
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            if ((r + c) % 2 === 0) {
+                cell.classList.add('cell', 'light');
+            } else {
+                cell.classList.add('cell', 'dark');
+                // Only dark squares can contain pieces and be clicked
+                cell.addEventListener('click', () => handleCellClick(r, c));
+            }
+            boardCells[r][c] = cell;
+            boardElement.appendChild(cell);
+        }
+    }
+    boardBuiltFlipped = flipped;
+    shownBoard = null;
+}
+
+function makePiece(pieceVal) {
+    const piece = document.createElement('div');
+    piece.classList.add('piece');
+    if (pieceVal === P1 || pieceVal === P1_KING) piece.classList.add('p1');
+    if (pieceVal === P2 || pieceVal === P2_KING) piece.classList.add('p2');
+    if (pieceVal === P1_KING || pieceVal === P2_KING) piece.classList.add('king');
+    piece.dataset.v = pieceVal;
+    return piece;
+}
+
+const isP1Piece = v => v === P1 || v === P1_KING;
+
+// If exactly one piece moved between two boards, return its [from, to] squares.
+function findMovedPiece(prev, next) {
+    const from = [], to = [];
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            const a = prev[r][c], b = next[r][c];
+            if (a === b) continue;
+            if (a !== EMPTY && b === EMPTY) from.push([r, c, a]);
+            else if (a === EMPTY && b !== EMPTY) to.push([r, c, b]);
+        }
+    }
+    if (to.length !== 1) return null;
+    const mover = to[0];
+    // The mover's own colour left exactly one square; other vacated squares are captures
+    const own = from.filter(f => isP1Piece(f[2]) === isP1Piece(mover[2]));
+    return own.length === 1 ? [own[0], mover] : null;
+}
+
+function renderBoard() {
+    const flipped = isBoardFlipped();
+    if (!boardCells || boardBuiltFlipped !== flipped) buildBoardCells(flipped);
 
     let allowedDestinations = [];
     if (selectedPiece) {
@@ -446,54 +509,55 @@ function renderBoard() {
         }
     }
 
-    // The human's pieces always go at the bottom: when only White is human,
-    // rotate the board 180 degrees. Cells keep their logical (r, c) coordinates.
-    const flipped = isBoardFlipped();
-    for (let dr = 0; dr < 8; dr++) {
-        for (let dc = 0; dc < 8; dc++) {
-            const r = flipped ? 7 - dr : dr;
-            const c = flipped ? 7 - dc : dc;
+    const board = gameState.board;
+    const moved = shownBoard ? findMovedPiece(shownBoard, board) : null;
 
-            const cell = document.createElement('div');
-            cell.dataset.r = r;
-            cell.dataset.c = c;
-            
-            // Checkerboard pattern
-            if ((r + c) % 2 === 0) {
-                cell.classList.add('cell', 'light');
-            } else {
-                cell.classList.add('cell', 'dark');
-                
-                // Highlight if it's a valid destination for the selected piece
-                if (allowedDestinations.includes(`${r},${c}`)) {
-                     cell.classList.add('highlight');
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            const cell = boardCells[r][c];
+            if ((r + c) % 2 === 0) continue;
+            cell.classList.toggle('highlight', allowedDestinations.includes(`${r},${c}`));
+
+            const want = board[r][c];
+            let piece = cell.querySelector('.piece:not(.captured)');
+            const have = piece ? Number(piece.dataset.v) : EMPTY;
+            if (have !== want) {
+                if (piece) {
+                    if (want === EMPTY && moved && !(moved[0][0] === r && moved[0][1] === c)) {
+                        // Captured: fade out, then remove
+                        piece.classList.add('captured');
+                        setTimeout(() => piece.remove(), 250);
+                    } else {
+                        piece.remove();
+                    }
                 }
-                
-                // Only dark squares can contain pieces and be clicked
-                cell.addEventListener('click', () => handleCellClick(r, c));
+                piece = want !== EMPTY ? makePiece(want) : null;
+                if (piece) cell.appendChild(piece);
             }
-
-            const pieceVal = gameState.board[r][c];
-            if (pieceVal !== EMPTY) {
-                const piece = document.createElement('div');
-                piece.classList.add('piece');
-                piece.classList.add('anim-enter');
-                
-                // Color mapping
-                if (pieceVal === P1 || pieceVal === P1_KING) piece.classList.add('p1');
-                if (pieceVal === P2 || pieceVal === P2_KING) piece.classList.add('p2');
-                if (pieceVal === P1_KING || pieceVal === P2_KING) piece.classList.add('king');
-
-                if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c) {
-                    piece.classList.add('selected');
-                }
-
-                cell.appendChild(piece);
+            if (piece) {
+                piece.classList.toggle('selected', !!(selectedPiece && selectedPiece.r === r && selectedPiece.c === c));
             }
-
-            boardElement.appendChild(cell);
         }
     }
+
+    // Slide the moved piece from its old square to the new one
+    if (moved) {
+        const [[fr, fc], [tr, tc]] = moved;
+        const piece = boardCells[tr][tc].querySelector('.piece:not(.captured)');
+        const a = boardCells[fr][fc].getBoundingClientRect();
+        const b = boardCells[tr][tc].getBoundingClientRect();
+        if (piece) {
+            piece.style.transition = 'none';
+            piece.style.translate = `${a.left - b.left}px ${a.top - b.top}px`;
+            piece.style.zIndex = 20;
+            piece.getBoundingClientRect(); // apply the start position before animating
+            piece.style.transition = '';
+            piece.classList.add('sliding');
+            piece.style.translate = '0px 0px';
+            setTimeout(() => { piece.classList.remove('sliding'); piece.style.zIndex = ''; }, 300);
+        }
+    }
+    shownBoard = board.map(row => row.slice());
 }
 
 async function handleCellClick(r, c) {

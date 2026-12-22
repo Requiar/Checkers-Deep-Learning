@@ -168,6 +168,16 @@ h1 span {
 .piece.anim-enter {
   animation: placePiece 0.3s forwards;
 }
+/* A moved piece glides to its new square (see renderBoard in app.js) */
+.piece.sliding {
+  transition: translate 0.28s ease-out, transform 0.2s;
+}
+.piece.captured {
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.25s, transform 0.25s;
+  pointer-events: none;
+}
 
 /* Control Panel */
 .glassmorphism {
