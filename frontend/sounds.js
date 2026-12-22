@@ -49,55 +49,57 @@ const Sounds = (() => {
         body.stop(t + 0.1);
     }
 
-    // A capture: one hard, bright clack (piece striking piece), with a short
-    // hollow ring and a little rattle as the captured piece is knocked away.
-    function clack(t) {
-        // Sharp, bright transient
+    // A capture: a wood-block "clok". Wood rings at a few low-mid modes
+    // that die out within a few hundredths of a second, so no long ring and
+    // no high hiss. A second, duller knock follows as the taken piece is hit.
+    function woodHit(t, { gain, modes, thump, decay }) {
+        // Contact click, kept in the wood's range (no bright hiss)
         const src = ctx.createBufferSource();
         src.buffer = noise;
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.value = 2500;
-        const peak = ctx.createBiquadFilter();
-        peak.type = 'peaking';
-        peak.frequency.value = 4200;
-        peak.gain.value = 9;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2600;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = modes[0] * 1.6;
+        bp.Q.value = 2;
         const g = ctx.createGain();
-        g.gain.setValueAtTime(0.9, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
-        src.connect(hp).connect(peak).connect(g).connect(ctx.destination);
+        g.gain.setValueAtTime(gain * 0.8, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.02);
+        src.connect(lp).connect(bp).connect(g).connect(ctx.destination);
         src.start(t);
-        src.stop(t + 0.04);
+        src.stop(t + 0.03);
 
-        // Hollow ring: two inharmonic partials, much higher than the move's thump
-        [[920, 0.22], [1490, 0.12]].forEach(([f, a]) => {
+        // Hollow body: sine modes with fast, wood-like damping
+        modes.forEach((f, k) => {
             const o = ctx.createOscillator();
-            o.type = 'triangle';
-            o.frequency.setValueAtTime(f, t);
-            o.frequency.exponentialRampToValueAtTime(f * 0.94, t + 0.12);
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f * 1.03, t);
+            o.frequency.exponentialRampToValueAtTime(f, t + 0.02);
             const og = ctx.createGain();
-            og.gain.setValueAtTime(a, t);
-            og.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+            og.gain.setValueAtTime(gain / (k + 1.5), t);
+            og.gain.exponentialRampToValueAtTime(0.001, t + decay / (k + 1));
             o.connect(og).connect(ctx.destination);
             o.start(t);
-            o.stop(t + 0.14);
+            o.stop(t + decay + 0.01);
         });
 
-        // Rattle: a few tiny quiet ticks trailing off
-        [0.045, 0.075, 0.1].forEach((dt, i) => {
-            const r = ctx.createBufferSource();
-            r.buffer = noise;
-            const bp = ctx.createBiquadFilter();
-            bp.type = 'bandpass';
-            bp.frequency.value = 3000 - i * 400;
-            bp.Q.value = 3;
-            const rg = ctx.createGain();
-            rg.gain.setValueAtTime(0.18 / (i + 1), t + dt);
-            rg.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.015);
-            r.connect(bp).connect(rg).connect(ctx.destination);
-            r.start(t + dt);
-            r.stop(t + dt + 0.02);
-        });
+        // Low thump of the board underneath
+        const b = ctx.createOscillator();
+        b.type = 'sine';
+        b.frequency.setValueAtTime(thump, t);
+        b.frequency.exponentialRampToValueAtTime(thump * 0.6, t + 0.06);
+        const bg = ctx.createGain();
+        bg.gain.setValueAtTime(gain * 0.7, t);
+        bg.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+        b.connect(bg).connect(ctx.destination);
+        b.start(t);
+        b.stop(t + 0.08);
+    }
+
+    function clack(t) {
+        woodHit(t, { gain: 0.75, modes: [780, 1290, 2050], thump: 170, decay: 0.07 });
+        woodHit(t + 0.055, { gain: 0.3, modes: [560, 930], thump: 130, decay: 0.05 });
     }
 
     function chime(t) {
