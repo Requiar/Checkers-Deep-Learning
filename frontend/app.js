@@ -542,7 +542,11 @@ function renderBoard() {
                     }
                 }
                 piece = want !== EMPTY ? makePiece(want) : null;
-                if (piece) cell.appendChild(piece);
+                if (piece) {
+                    // A piece captured here a moment ago may still be fading out
+                    cell.querySelectorAll('.piece.captured').forEach(el => el.remove());
+                    cell.appendChild(piece);
+                }
             }
             if (piece) {
                 piece.classList.toggle('selected', !!(selectedPiece && selectedPiece.r === r && selectedPiece.c === c));
