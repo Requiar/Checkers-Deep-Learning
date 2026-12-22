@@ -38,7 +38,18 @@ Each bot searches at depth 3 with its network as the evaluator. 20 games per mat
 | **V4 Dropout** | 20-0-0 (100%) | 15-4-1 (85%) | **12-6-2 (75%)** | **5-12-3 (55%)** |
 | Piece-count minimax d3 (reference) | 20-0-0 (100%) | 9-6-5 (60%) | 9-6-5 (60%) | 2-4-14 (20%) |
 
-"Minimax dN" is the same search using a hand-written piece-count evaluation instead of a network, looking N moves ahead. Every network bot beats random every time. V4 Dropout, the most heavily regularised, is the strongest: it scores 75% against piece-count minimax at the same depth and 55% against one that searches a move deeper. The biggest model, V2 Deep, is the weakest, which fits the main lesson of this project: with ~14,000 training games, overfitting matters more than model size. With 20 games per matchup, differences under about 15 points are within noise.
+"Minimax dN" is the same search using a hand-written piece-count evaluation instead of a network, looking N moves ahead. Every network bot beats random every time. V4 Dropout, the most heavily regularised, is the strongest: it scores 75% against piece-count minimax at the same depth and 55% against one that searches a move deeper. The biggest model, V2 Deep, is the weakest: averaged over the three minimax opponents it scores 52%, against 59-60% for V1 and V3 and 72% for V4.
+
+The main lesson is that **validation loss was a poor predictor of playing strength**:
+
+| Bot | Final val loss | Avg. score vs minimax d2-d4 |
+|---|---|---|
+| V1 Baseline | 0.8953 | 59% |
+| V2 Deep | **0.8900** (lowest) | 52% (lowest) |
+| V3 Fast | 0.9035 | 60% |
+| V4 Dropout | 0.8993 | **72%** |
+
+V2 predicted held-out positions best yet played worst, so its weakness is not classic overfitting. The loss measures how well a net predicts outcomes and material on positions like the training ones; playing strength depends on ranking moves correctly in the positions the search steers into, including unusual ones the search seeks out because the net overrates them. The heavily regularised V4 seems to make fewer of those errors. With ~14,000 training games, a larger net does not help. With 20 games per matchup, differences under about 15 points in a single column are within noise; the averages over 60 games are steadier.
 
 Before the training fixes (outcome-only targets, no quiescence), V1 scored 85% against random (losing 2 games) and 8% against piece-count minimax d3.
 
