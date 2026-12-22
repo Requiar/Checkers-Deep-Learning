@@ -49,6 +49,57 @@ const Sounds = (() => {
         body.stop(t + 0.1);
     }
 
+    // A capture: one hard, bright clack (piece striking piece), with a short
+    // hollow ring and a little rattle as the captured piece is knocked away.
+    function clack(t) {
+        // Sharp, bright transient
+        const src = ctx.createBufferSource();
+        src.buffer = noise;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 2500;
+        const peak = ctx.createBiquadFilter();
+        peak.type = 'peaking';
+        peak.frequency.value = 4200;
+        peak.gain.value = 9;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.9, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+        src.connect(hp).connect(peak).connect(g).connect(ctx.destination);
+        src.start(t);
+        src.stop(t + 0.04);
+
+        // Hollow ring: two inharmonic partials, much higher than the move's thump
+        [[920, 0.22], [1490, 0.12]].forEach(([f, a]) => {
+            const o = ctx.createOscillator();
+            o.type = 'triangle';
+            o.frequency.setValueAtTime(f, t);
+            o.frequency.exponentialRampToValueAtTime(f * 0.94, t + 0.12);
+            const og = ctx.createGain();
+            og.gain.setValueAtTime(a, t);
+            og.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+            o.connect(og).connect(ctx.destination);
+            o.start(t);
+            o.stop(t + 0.14);
+        });
+
+        // Rattle: a few tiny quiet ticks trailing off
+        [0.045, 0.075, 0.1].forEach((dt, i) => {
+            const r = ctx.createBufferSource();
+            r.buffer = noise;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.value = 3000 - i * 400;
+            bp.Q.value = 3;
+            const rg = ctx.createGain();
+            rg.gain.setValueAtTime(0.18 / (i + 1), t + dt);
+            rg.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.015);
+            r.connect(bp).connect(rg).connect(ctx.destination);
+            r.start(t + dt);
+            r.stop(t + dt + 0.02);
+        });
+    }
+
     function chime(t) {
         [880, 1320].forEach((f, i) => {
             const o = ctx.createOscillator();
@@ -70,12 +121,8 @@ const Sounds = (() => {
             const a = audio();
             if (!a) return;
             const t = a.currentTime + 0.005;
-            if (captures > 0) {
-                knock(t, { gain: 0.6, pitch: 1.25 });
-                knock(t + 0.07, { gain: 0.45, pitch: 1.1 });
-            } else {
-                knock(t);
-            }
+            if (captures > 0) clack(t);
+            else knock(t);
             if (promoted) chime(t + 0.08);
         },
         isMuted: () => muted,
