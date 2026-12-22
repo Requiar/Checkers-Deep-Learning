@@ -317,7 +317,7 @@ async function updateWinProbability() {
     // If both human, display evaluation from first model but only one bar
     if (!p1ModelId && !p2ModelId) {
         if (availableModels.length > 0) {
-            await fetchEval(availableModels[0].id, p2ProbContainer, p2ProbText, p2ProbFill, p2ProbLabel, "Evaluation");
+            await fetchEval(availableModels[0].id, p2ProbContainer, p2ProbText, p2ProbFill, p2ProbLabel, "Evaluation", null);
             p1ProbContainer.classList.add('hidden');
         }
         return;
@@ -326,7 +326,7 @@ async function updateWinProbability() {
     if (p1ModelId) {
         p1ProbContainer.classList.remove('hidden');
         const modelName = availableModels.find(m => m.id === p1ModelId)?.name || "P1 Model";
-        await fetchEval(p1ModelId, p1ProbContainer, p1ProbText, p1ProbFill, p1ProbLabel, `${modelName}'s View`);
+        await fetchEval(p1ModelId, p1ProbContainer, p1ProbText, p1ProbFill, p1ProbLabel, `${modelName} (Black)`, P1);
     } else {
         p1ProbContainer.classList.add('hidden');
     }
@@ -334,13 +334,15 @@ async function updateWinProbability() {
     if (p2ModelId) {
         p2ProbContainer.classList.remove('hidden');
         const modelName = availableModels.find(m => m.id === p2ModelId)?.name || "P2 Model";
-        await fetchEval(p2ModelId, p2ProbContainer, p2ProbText, p2ProbFill, p2ProbLabel, `${modelName}'s View`);
+        await fetchEval(p2ModelId, p2ProbContainer, p2ProbText, p2ProbFill, p2ProbLabel, `${modelName} (White)`, P2);
     } else {
         p2ProbContainer.classList.add('hidden');
     }
 }
 
-async function fetchEval(modelId, container, textEl, fillEl, labelEl, labelText) {
+// side = P1 or P2: the bar shows that bot's own chance of winning and fills
+// up as it rises. side = null (two humans): a neutral Black-vs-White split.
+async function fetchEval(modelId, container, textEl, fillEl, labelEl, labelText, side) {
     try {
         const payload = { state: gameState, model_id: modelId };
         const response = await apiFetch(`${API_URL}/win-probability`, {
@@ -365,8 +367,16 @@ async function fetchEval(modelId, container, textEl, fillEl, labelEl, labelText)
         const redPct = Math.round(redAdvantage * 100);
         const whitePct = 100 - redPct;
         
-        textEl.textContent = `Black ${redPct}%  ·  White ${whitePct}%`;
-        fillEl.style.width = `${redPct}%`;
+        if (side === null) {
+            fillEl.classList.remove('white-fill');
+            textEl.textContent = `Black ${redPct}%  ·  White ${whitePct}%`;
+            fillEl.style.width = `${redPct}%`;
+        } else {
+            const own = side === P1 ? redPct : whitePct;
+            fillEl.classList.toggle('white-fill', side === P2);
+            textEl.textContent = `${own}% to win`;
+            fillEl.style.width = `${own}%`;
+        }
         
     } catch (err) {
         console.error(`Failed to fetch win probability for ${modelId}`, err);

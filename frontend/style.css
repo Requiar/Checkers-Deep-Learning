@@ -95,11 +95,11 @@ h1 span {
   font-size: 0.75rem;
   font-weight: 600;
 }
-/* Black's share fills from the left in black; White's share is the cream remainder */
+/* Each bot's bar fills with its own chance of winning, in its piece colour */
 .prob-bar-bg {
   width: 100%;
   height: 10px;
-  background: linear-gradient(90deg, #e8d6bf, #f5e6d3);
+  background: rgba(245, 230, 211, 0.14);
   border: 1px solid rgba(212, 168, 67, 0.35);
   border-radius: 5px;
   overflow: hidden;
@@ -107,9 +107,12 @@ h1 span {
 .prob-bar-fill {
   width: 50%;
   height: 100%;
-  background: linear-gradient(90deg, #000000, #2a2a2a);
+  background: linear-gradient(90deg, #1c1c1c, #6a6a6a);
   border-right: 2px solid var(--secondary-color);
   transition: width 0.5s ease;
+}
+.prob-bar-fill.white-fill {
+  background: linear-gradient(90deg, #b8a088, #f5e6d3);
 }
 
 .control-panel.glassmorphism {
@@ -534,7 +537,7 @@ input[type=range]::-webkit-slider-runnable-track {
 
 /* Info Icon */
 .info-icon {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(245, 230, 211, 0.14);
   border: 1px solid var(--glass-border);
   color: var(--text-secondary);
   width: 32px;
