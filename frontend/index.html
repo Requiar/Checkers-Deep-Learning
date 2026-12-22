@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Checkers — Deep Learning Engine</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -26,21 +26,21 @@
         <!-- Win Probability Bars -->
         <div id="p1-prob-container" class="prob-container glassmorphism hidden">
           <div class="prob-header">
-            <span style="color: #9a9a9a;" id="p1-prob-label">P1 Model</span>
+            <span id="p1-prob-label">P1 Model</span>
             <span style="color: var(--text-secondary);" id="p1-prob-text">50% / 50%</span>
           </div>
           <div class="prob-bar-bg">
-            <div id="p1-prob-bar-fill" class="prob-bar-fill" style="background: linear-gradient(90deg, #333333, #000000);"></div>
+            <div id="p1-prob-bar-fill" class="prob-bar-fill"></div>
           </div>
         </div>
 
         <div id="p2-prob-container" class="prob-container glassmorphism">
           <div class="prob-header">
-            <span style="color: #e0e0e0;" id="p2-prob-label">P2 Model</span>
+            <span id="p2-prob-label">P2 Model</span>
             <span style="color: var(--text-secondary);" id="p2-prob-text">50% / 50%</span>
           </div>
           <div class="prob-bar-bg">
-            <div id="p2-prob-bar-fill" class="prob-bar-fill" style="background: linear-gradient(90deg, #f5e6d3, #b8a088);"></div>
+            <div id="p2-prob-bar-fill" class="prob-bar-fill"></div>
           </div>
         </div>
 
@@ -134,8 +134,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js"></script>
-  <script src="engine.js?v=4"></script>
-  <script src="local-api.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="engine.js?v=5"></script>
+  <script src="local-api.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

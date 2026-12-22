@@ -309,8 +309,10 @@ btnStart.addEventListener('click', startGame);
 async function updateWinProbability() {
     if (!gameState) return;
     
-    const p1ModelId = p1Select.value !== "human" ? p1Select.value : null;
-    const p2ModelId = p2Select.value !== "human" ? p2Select.value : null;
+    // The random mover has no evaluation of its own, so it gets no bar
+    const hasView = v => v !== "human" && v !== "bot_random";
+    const p1ModelId = hasView(p1Select.value) ? p1Select.value : null;
+    const p2ModelId = hasView(p2Select.value) ? p2Select.value : null;
     
     // If both human, display evaluation from first model but only one bar
     if (!p1ModelId && !p2ModelId) {
@@ -363,7 +365,7 @@ async function fetchEval(modelId, container, textEl, fillEl, labelEl, labelText)
         const redPct = Math.round(redAdvantage * 100);
         const whitePct = 100 - redPct;
         
-        textEl.textContent = `${redPct}% / ${whitePct}%`;
+        textEl.textContent = `Black ${redPct}%  ·  White ${whitePct}%`;
         fillEl.style.width = `${redPct}%`;
         
     } catch (err) {
