@@ -201,6 +201,7 @@ async function staticEval(env, net) {
 }
 
 async function quiescence(env, net, ply, pliesLeft) {
+    checkDeadline();
     if (env.winner !== null) return terminalScore(env, ply);
     if (pliesLeft <= 0 || !hasCapture(env)) return staticEval(env, net);
     const maximizing = env.current_player === RED;
@@ -215,6 +216,7 @@ async function quiescence(env, net, ply, pliesLeft) {
 }
 
 async function minimax(env, depth, alpha, beta, net, ply) {
+    checkDeadline();
     if (env.winner !== null) return terminalScore(env, ply);
     const maximizing = env.current_player === RED;
     if (depth === 0) return quiescence(env, net, ply, QUIESCENCE_PLIES);
@@ -250,17 +252,50 @@ async function minimax(env, depth, alpha, beta, net, ply) {
 }
 
 // Minimax score for every root move, then softmax sampling with temperature.
-async function chooseMove(env, depth, temperature, net) {
-    const moves = env.validMoves();
-    if (!moves.length) return null;
-    if (moves.length === 1) return moves[0];
+// Time limit per bot move. The search deepens one ply at a time (iterative
+// deepening) and, if the limit is hit, plays from the deepest search that
+// finished, so a high depth setting can never hang the page.
+const THINK_TIME_MS = 3000;
+const SEARCH_TIMEOUT = Symbol('search timeout');
+let searchDeadline = null;
+
+function checkDeadline() {
+    if (searchDeadline !== null && performance.now() > searchDeadline) throw SEARCH_TIMEOUT;
+}
+
+async function scoreRootMoves(env, moves, depth, net) {
     const sign = env.current_player === RED ? 1 : -1;
     const scores = [];
     for (const m of moves) {
         const ch = env.clone();
         ch.makeMove(m);
-        scores.push(sign * await minimax(ch, Math.max(1, depth) - 1, -Infinity, Infinity, net, 1));
+        scores.push(sign * await minimax(ch, depth - 1, -Infinity, Infinity, net, 1));
     }
+    return scores;
+}
+
+async function chooseMove(env, depth, temperature, net, timeLimitMs = THINK_TIME_MS) {
+    const moves = env.validMoves();
+    if (!moves.length) return null;
+    if (moves.length === 1) return moves[0];
+    depth = Math.max(1, depth);
+
+    // Depth 1 always completes; deeper searches run until the time limit.
+    searchDeadline = null;
+    let scores = await scoreRootMoves(env, moves, 1, net);
+    const start = performance.now();
+    for (let d = 2; d <= depth; d++) {
+        searchDeadline = start + timeLimitMs;
+        try {
+            scores = await scoreRootMoves(env, moves, d, net);
+        } catch (e) {
+            if (e !== SEARCH_TIMEOUT) throw e;
+            break;  // out of time: keep the last completed depth
+        } finally {
+            searchDeadline = null;
+        }
+    }
+
     const max = Math.max(...scores);
     if (temperature < 1e-4) {
         const best = moves.filter((_, i) => scores[i] === max);
