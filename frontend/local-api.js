@@ -16,7 +16,7 @@ const local = {
 
 async function loadCatalog() {
     if (local.catalog) return local.catalog;
-    local.catalog = await (await fetch('models/catalog.json')).json();
+    local.catalog = await (await fetch('models/catalog.json', { cache: 'no-cache' })).json();
     const saved = localStorage.getItem(ELO_KEY);
     if (saved) local.elo = JSON.parse(saved);
     else {
@@ -90,6 +90,13 @@ const handlers = {
     },
 
     async 'win-probability'({ state, model_id }) {
+        const catalog = await loadCatalog();
+        if (catalog[model_id] && catalog[model_id].agent === 'heuristic') {
+            // Piece-count view, squashed into probabilities like the training prior
+            const s = Math.tanh(heuristicEval(new CheckersEnv(state)) / 3);
+            const pRed = 0.45 * (1 + s), pWhite = 0.45 * (1 - s);
+            return { win_probability: state.current_player === RED ? pRed : pWhite, p_red: pRed, p_white: pWhite };
+        }
         const net = model_id === 'bot_random' ? null : await getNet(model_id);
         if (!net) return { win_probability: 0.5 };
         const [p] = await net.probs([new CheckersEnv(state)]);

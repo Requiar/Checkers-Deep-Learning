@@ -6,7 +6,7 @@ Neural-network checkers bots that play with **minimax search** and judge positio
 
 ## How the bots work
 
-**Playing.** On its turn a bot runs minimax with alpha-beta pruning a few moves deep (the *depth* slider). At the end of each line it asks its network for P(Red wins) and P(White wins) and scores the position as (P(Red) − P(White)) × 20. If a line ends in the middle of a capture sequence, a quiescence search plays the forced captures out first. Each legal move gets a minimax score, and the move is sampled with a softmax over those scores. The *temperature* slider controls how random that choice is (0 = always the best move).
+**Playing.** On its turn a bot runs minimax with alpha-beta pruning 3 moves deep (deepening one move at a time, with a 3-second cap). At the end of each line it asks its network for P(Red wins) and P(White wins) and scores the position as (P(Red) − P(White)) × 20. If a line ends in the middle of a capture sequence, a quiescence search plays the forced captures out first. Each legal move gets a minimax score, and the move is sampled with a softmax over those scores. The *temperature* slider controls how random that choice is (0 = always the best move). The app also offers a plain *Minimax (Piece Count)* bot, the same search with the hand-written evaluation and no network, to play against for comparison.
 
 **Network.** Input: the board as 5 planes of 8×8 (red men, white men, red kings, white kings, side to move). A 3×3 conv, then a stack of residual blocks, then two heads (FC 128 → dropout → FC 1 → sigmoid).
 

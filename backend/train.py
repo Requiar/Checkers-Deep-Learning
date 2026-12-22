@@ -303,6 +303,14 @@ def train_final_bots(X, Y, device, gen_state=None, keep=(), only=()):
 def _write_catalog(catalog):
     catalog = dict(catalog)
     catalog.pop("bot_random", None)
+    catalog.pop("bot_minimax", None)
+    # Plain minimax with the piece-count evaluation (no network), for comparison
+    catalog["bot_minimax"] = {
+        "name": "Minimax (Piece Count)", "agent": "heuristic",
+        "config": {"epochs": 0, "layers": 0, "channels": 0, "batch_size": 0, "dropout": 0, "lr": 0},
+        "training_samples": 0, "final_train_loss": 0.0, "final_val_loss": 0.0,
+        "train_losses": [], "val_losses": [], "weight_path": None,
+    }
     catalog["bot_random"] = {
         "name": "Random Move",
         "config": {"epochs": 0, "layers": 0, "channels": 0, "batch_size": 0, "dropout": 0, "lr": 0},

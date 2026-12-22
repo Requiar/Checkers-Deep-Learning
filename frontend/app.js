@@ -20,8 +20,8 @@ const legendP1Text = document.getElementById('legend-p1-text');
 const legendP2Text = document.getElementById('legend-p2-text');
 const tempSlider = document.getElementById('temperature-slider');
 const tempValue = document.getElementById('temp-value');
-const depthSlider = document.getElementById('depth-slider');
-const depthValue = document.getElementById('depth-value');
+// Bots always search 3 plies deep (the depth used in the benchmarks), with a 3 s cap
+const SEARCH_DEPTH = 3;
 const loadingOverlay = document.getElementById('loading-overlay');
 const btnPrev = document.getElementById('btn-prev');
 const btnNext = document.getElementById('btn-next');
@@ -155,6 +155,23 @@ async function showModelDetails(modelId) {
         return;
     }
 
+    if (model.agent === 'heuristic') {
+        const { bench } = await loadTrainingInfo();
+        const r = bench && bench.results && bench.results[`heuristic_d${bench.bot_depth}`];
+        detailsBody.innerHTML = `
+            <div class="details-section-title">How it plays</div>
+            <p style="color: var(--text-secondary); line-height: 1.5;">The same minimax search as the trained bots (depth ${SEARCH_DEPTH}, alpha-beta pruning, capture quiescence), but it scores positions with a hand-written formula instead of a neural network: man = 1, king = 1.5, small bonuses for the centre and for advancing, and a lead counts for more as the board empties. It has no training. It is the baseline the networks are measured against.</p>
+            ${r ? `<div class="details-section-title">Benchmark (depth ${bench.bot_depth}, ${bench.games_per_pairing} games each, W-D-L)</div>
+            <table class="details-table">
+                ${row('vs Random', pct(r['Random']))}
+                ${row('vs Piece-count Minimax d2', pct(r['Minimax d2']))}
+                ${row('vs Piece-count Minimax d3', pct(r['Minimax d3']))}
+                ${row('vs Piece-count Minimax d4', pct(r['Minimax d4']))}
+            </table>` : ''}`;
+        detailsModal.classList.remove('hidden');
+        return;
+    }
+
     const cfg = model.config;
     const { log, bench } = await loadTrainingInfo();
     const warm = log && log.warm_start;
@@ -278,11 +295,6 @@ if (btnCurrent) {
 }
 
 tempSlider.addEventListener('input', (e) => tempValue.textContent = e.target.value);
-if (depthSlider) {
-    depthSlider.addEventListener('input', () => {
-        depthValue.innerText = depthSlider.value;
-    });
-}
 
 if (moveLimitSlider) {
     moveLimitSlider.addEventListener('input', () => {
@@ -661,7 +673,7 @@ async function requestModelMove(modelId) {
     statusText.textContent = "Model is thinking...";
     
     const temperature = parseFloat(tempSlider.value);
-    const searchDepth = parseInt(depthSlider.value);
+    const searchDepth = SEARCH_DEPTH;
     
     try {
         const payload = { 
