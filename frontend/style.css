@@ -124,6 +124,7 @@ h1 span {
   transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   cursor: pointer;
   position: relative;
+  flex-shrink: 0;       /* never squash into an oval */
 }
 
 .piece:hover {
@@ -173,6 +174,7 @@ h1 span {
   transition: translate 0.28s ease-out, transform 0.2s;
 }
 .piece.captured {
+  position: absolute;   /* out of the cell's layout, so it never squeezes a new piece */
   opacity: 0;
   transform: scale(0.6);
   transition: opacity 0.25s, transform 0.25s;
