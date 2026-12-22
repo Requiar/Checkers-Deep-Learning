@@ -402,9 +402,18 @@ async function checkAndExecuteTurn() {
     const currentConfig = isP1Turn ? p1Select.value : p2Select.value;
     
     if (currentConfig !== "human") {
-        // It's a model's turn
+        // It's a model's turn. The search runs on the page's main thread and
+        // would freeze the slide animation, so let the last move finish first.
+        await waitForMoveAnimation();
         requestModelMove(currentConfig);
     }
+}
+
+// Resolves once the piece slide started by renderBoard() has finished and the
+// final frame has been painted.
+function waitForMoveAnimation() {
+    return new Promise(resolve => setTimeout(
+        () => requestAnimationFrame(() => requestAnimationFrame(resolve)), SLIDE_MS + 40));
 }
 
 async function fetchValidMoves() {
@@ -441,6 +450,7 @@ function isBoardFlipped() {
 let boardCells = null;        // boardCells[r][c] -> cell element (logical coordinates)
 let boardBuiltFlipped = null; // orientation the cells were built for
 let shownBoard = null;        // board currently drawn
+const SLIDE_MS = 280;         // keep in sync with .piece.sliding in style.css
 
 function buildBoardCells(flipped) {
     boardElement.innerHTML = '';
@@ -554,7 +564,7 @@ function renderBoard() {
             piece.style.transition = '';
             piece.classList.add('sliding');
             piece.style.translate = '0px 0px';
-            setTimeout(() => { piece.classList.remove('sliding'); piece.style.zIndex = ''; }, 300);
+            setTimeout(() => { piece.classList.remove('sliding'); piece.style.zIndex = ''; }, SLIDE_MS + 20);
         }
     }
     shownBoard = board.map(row => row.slice());
