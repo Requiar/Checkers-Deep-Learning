@@ -545,6 +545,7 @@ function renderBoard() {
 
     const board = gameState.board;
     const moved = shownBoard ? findMovedPiece(shownBoard, board) : null;
+    let captures = 0;
 
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
@@ -559,8 +560,10 @@ function renderBoard() {
                 if (piece) {
                     if (want === EMPTY && moved && !(moved[0][0] === r && moved[0][1] === c)) {
                         // Captured: fade out, then remove
-                        piece.classList.add('captured');
-                        setTimeout(() => piece.remove(), 250);
+                        const dying = piece;  // `piece` is reassigned below
+                        dying.classList.add('captured');
+                        captures++;
+                        setTimeout(() => dying.remove(), 250);
                     } else {
                         piece.remove();
                     }
@@ -594,6 +597,10 @@ function renderBoard() {
             piece.style.translate = '0px 0px';
             setTimeout(() => { piece.classList.remove('sliding'); piece.style.zIndex = ''; }, SLIDE_MS + 20);
         }
+        // Sound as the piece lands
+        const from = shownBoard[fr][fc], to = board[tr][tc];
+        const promoted = (from === P1 || from === P2) && (to === P1_KING || to === P2_KING);
+        setTimeout(() => Sounds.play({ captures, promoted }), SLIDE_MS - 60);
     }
     shownBoard = board.map(row => row.slice());
 }
@@ -755,3 +762,19 @@ function updateStatus() {
         moveCounterDisplay.innerText = `Moves: ${gameState.move_count || 0}/${moveLimitSlider.value}`;
     }
 }
+
+// Sound toggle; audio can only start after the first click on the page
+const soundBtn = document.getElementById('btn-sound');
+function refreshSoundBtn() {
+    const m = Sounds.isMuted();
+    soundBtn.textContent = m ? '🔇' : '🔊';
+    soundBtn.title = m ? 'Sound off (click to turn on)' : 'Sound on (click to mute)';
+    soundBtn.setAttribute('aria-label', soundBtn.title);
+}
+soundBtn.addEventListener('click', () => {
+    Sounds.setMuted(!Sounds.isMuted());
+    refreshSoundBtn();
+    Sounds.play();
+});
+document.addEventListener('pointerdown', () => Sounds.unlock(), { once: true });
+refreshSoundBtn();

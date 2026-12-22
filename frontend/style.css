@@ -128,7 +128,18 @@ h1 span {
   align-items: center;
   gap: 1rem;
 }
-.status-row .legend { margin-top: 0; }
+.status-row .legend { margin-top: 0; align-items: center; }
+.sound-btn {
+  background: none;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 4px 6px;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.sound-btn:hover { opacity: 1; border-color: var(--secondary-color); }
 .player-config {
   display: grid;
   grid-template-columns: 1fr 1fr;
